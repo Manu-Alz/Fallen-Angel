@@ -74,9 +74,12 @@
 
   /* u es el avance total del scroll. p es la "película" de la caída, que se detiene
      mientras ocurre el rescate (r) y en el fondo del mar cede el paso a los actos d. */
-  const END = 1.89, HOLD = .69, HOLD_LEN = .16, DEEP = 1.09, CUT = 1.21, CUT_LEN = .4;
+  const HANDS = .773, HANDS_LEN = .14, LAUGH = .862, LAUGH_LEN = .17;
+  const END = 2.2, HOLD = .69, HOLD_LEN = .16, DEEP = 1.09, CUT = 1.21, CUT_LEN = .4;
   let u = 0, p = 0, r = 0, d = 0, s = 0;
-  let last = performance.now(), time = 0, bolt = null;
+  let last = performance.now(), time = 0, clock = 0, bolt = null;
+  // detiene el relato en `at` durante `len` de scroll
+  const pause = (x, at, len) => x < at ? x : x < at + len ? at : x - len;
   const target = () => clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)) * END;
 
   function drawSky(alt) {
@@ -697,7 +700,8 @@
       // las palabras del oráculo aparecen una a una, al ritmo del scroll
       const words = el.querySelectorAll('.word');
       words.forEach((word, i) => {
-        const t = calm ? 1 : ramp(u, from + i * .007, from + i * .007 + .022);
+        const step = +el.dataset.step || .007;
+        const t = calm ? 1 : ramp(u, from + i * step, from + i * step + .022);
         word.style.opacity = t;
         word.style.filter = t < 1 ? `blur(${(1 - t) * 9}px)` : 'none';
         word.style.transform = `translateY(${(1 - t) * 18}px)`;
@@ -711,13 +715,16 @@
     last = now;
     const dt = real * (1 - .82 * window_(r, .3, .48, .62, .72));
     time += dt;
+    clock += real;   // las pausas no van en cámara lenta
     u += (target() - u) * (1 - Math.exp(-real * 5));
-    p = u < HOLD ? u : u < HOLD + HOLD_LEN ? HOLD : Math.min(.93, u - HOLD_LEN);
-    r = clamp((u - HOLD) / HOLD_LEN);
+    const first = pause(u, HANDS, HANDS_LEN), w = pause(first, LAUGH, LAUGH_LEN);
+    const hands = clamp((u - HANDS) / HANDS_LEN), laugh = clamp((first - LAUGH) / LAUGH_LEN);
+    p = w < HOLD ? w : w < HOLD + HOLD_LEN ? HOLD : Math.min(.93, w - HOLD_LEN);
+    r = clamp((w - HOLD) / HOLD_LEN);
     // el interludio (s) detiene el viaje en pleno estallido de luz
-    const v = u < CUT ? u : u < CUT + CUT_LEN ? CUT : u - CUT_LEN;
+    const v = pause(w, CUT, CUT_LEN);
     d = clamp((v - DEEP) / .4);
-    s = clamp((u - CUT) / CUT_LEN);
+    s = clamp((w - CUT) / CUT_LEN);
 
     const [alt] = key(ALT, p);
     const h = hero();
@@ -743,6 +750,9 @@
     drawCloudBank();
     if (wet) drawSinking(h, dt);
     drawWaterFx(h, dt);
+    Moments.drawHands(g, { width: W, height: H, k: hands, time: clock, calm });
+    if (hands > 0 && hands < 1) drawBars();
+    Moments.drawLaugh(g, { width: W, height: H, k: laugh, time: clock, calm });
     Deep.draw(g, { width: W, height: H, d, time, calm });
     Acts.draw(g, { width: W, height: H, s, time, calm });
     drawFinish();
