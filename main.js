@@ -79,7 +79,7 @@
   //             nombre   punto del relato, cuánto scroll dura (en orden)
   const PAUSES = [
     ['hands', .773, .14], ['laugh', .862, .17],
-    ['rider', 1.21, .2],
+    ['abyss', 1.2, .32], ['rider', 1.21, .2],
   ];
   const END = PAUSES.reduce((sum, [, , len]) => sum + len, LAST);
   const k = {};                       // avance de cada pausa, 0..1
@@ -773,7 +773,7 @@
     drawCloudBank();
     if (wet) drawSinking(h, dt);
     drawWaterFx(h, dt);
-    Deep.draw(g, { width: W, height: H, d, time, calm });
+    Deep.draw(g, { width: W, height: H, d, k: k.abyss, time, calm });
     Moments.drawHands(g, { width: W, height: H, k: k.hands, time: clock, calm });
     if (k.hands > 0 && k.hands < 1) drawBars();
     Moments.drawLaugh(g, { width: W, height: H, k: k.laugh, time: clock, calm });

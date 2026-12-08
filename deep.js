@@ -1,5 +1,6 @@
 /* Lo que pasa después de la caída: el fondo del mar y el regreso al vuelo.
-   Depende de d (0..1), el avance desde que el mar se lo traga. */
+   Depende de d (0..1), el avance desde que el mar se lo traga, y de k (0..1),
+   la pausa en el fondo. */
 const Deep = (() => {
   const clamp = v => Math.min(1, Math.max(0, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -41,27 +42,140 @@ const Deep = (() => {
 
   const diver = (time, melt) => Hero.frame('caida', { time, angle: [Math.sin(time * .8) * .05, -Math.sin(time * .8) * .04, 0], squash: [0, 0, 0], wind: .25, melt });
 
-  function water(g, W, H, time) {
-    const grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#0c2f3d'); grad.addColorStop(.55, '#061a24'); grad.addColorStop(1, '#010609');
-    g.fillStyle = grad; g.fillRect(0, 0, W, H);
-    g.save(); g.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 9; i++) {
-      const x = W * (i / 8) + Math.sin(time * .35 + i * 1.7) * 60;
-      const ray = g.createLinearGradient(0, 0, 0, H * .95);
-      ray.addColorStop(0, `rgba(90,200,200,${.08 + .04 * Math.sin(time + i)})`); ray.addColorStop(1, 'rgba(90,200,200,0)');
-      g.fillStyle = ray;
-      g.beginPath(); g.moveTo(x, -10); g.lineTo(x + 40, -10); g.lineTo(x - 40, H); g.lineTo(x - 190, H); g.fill();
+  /* ---------- el fondo: el sol que amaba, visto desde abajo, apagándose ---------- */
+  const SEA = `
+    precision mediump float;
+    uniform vec2 res;
+    uniform float t, deep;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p){
+      vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
     }
-    g.restore();
+    float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + 7.1; a *= .5; } return v; }
+    void main(){
+      vec2 uv = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) / res.y;
+      float w = res.x / res.y;
+      vec2 sun = vec2(w * .5, mix(.06, -.2, deep));
+      vec2 q = uv - sun;
+      float dist = length(q * vec2(1., .9));
+      float ang = atan(q.x, q.y);
+      // manchas de pincel, como en una pintura al óleo
+      float paint = fbm(uv * 3.2 + vec2(fbm(uv * 2. - t * .05), t * .04));
+      vec3 col = mix(vec3(.03, .15, .17), vec3(.002, .012, .022), smoothstep(0., 1.05, uv.y + deep * .35));
+      col *= .55 + paint * .95;
+      // columna de luz y haces que se mecen
+      float rays = noise(vec2(ang * 9. + t * .22, t * .07)) * noise(vec2(ang * 23. - t * .31, 3.));
+      rays = pow(rays, 1.4) * smoothstep(1.35, .05, dist) * smoothstep(1.3, .15, abs(ang));
+      float shaft = exp(-pow(q.x / (.07 + q.y * .26), 2.)) * smoothstep(1.25, 0., q.y) * (.65 + paint * .7);
+      float fade = 1. - deep * .62;
+      col += vec3(.55, .78, .62) * rays * 1.5 * fade;
+      col += vec3(1., .74, .36) * shaft * .5 * fade;
+      // la superficie: una red de luz que tiembla alrededor del sol
+      vec2 s = vec2(q.x / (q.y + .34), 1. / (q.y + .34));
+      vec2 warp = vec2(fbm(s * 2.4 + t * .21), fbm(s * 2.4 - t * .17 + 4.));
+      float web = pow(1. - abs(noise(s * 5.5 + warp * 3.2) * 2. - 1.), 7.);
+      float skin = smoothstep(.55, 0., uv.y + deep * .25) * smoothstep(1.1, .1, dist);
+      col += vec3(1., .9, .62) * web * skin * 1.15 * fade;
+      col += vec3(1., .82, .46) * exp(-dist * dist * 22.) * 1.35 * fade;
+      col += vec3(1., .62, .24) * exp(-dist * 3.4) * .36 * fade;
+      // paredes de oscuridad a los lados
+      float side = abs(uv.x - w * .5) / (w * .5);
+      col *= 1. - smoothstep(.25, 1.25, side + (fbm(uv * 4.5 + 11.) - .5) * .9) * .8;
+      col *= 1. - smoothstep(.55, 1.1, uv.y) * .75;
+      gl_FragColor = vec4(col + (hash(uv * 913.) - .5) * .025, 1.);
+    }`;
+  let sea = null;
+  function ocean(W, H, time, deep) {
+    if (!sea) {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl', { preserveDrawingBuffer: true });
+      sea = { c, gl: null };
+      if (gl && gl.createProgram) {
+        const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }'));
+        gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, SEA));
+        gl.linkProgram(prog);
+        if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          gl.useProgram(prog);
+          gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+          const loc = gl.getAttribLocation(prog, 'p');
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+          sea = { c, gl, res: gl.getUniformLocation(prog, 'res'), t: gl.getUniformLocation(prog, 't'), deep: gl.getUniformLocation(prog, 'deep') };
+        } else console.warn(gl.getProgramInfoLog(prog));
+      }
+    }
+    if (!sea.gl) return null;
+    const { c, gl } = sea;
+    const w = Math.round(W * .6), h = Math.round(H * .6);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.uniform2f(sea.res, w, h);
+    gl.uniform1f(sea.t, time % 600);
+    gl.uniform1f(sea.deep, deep);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return c;
   }
 
-  function bubbles(g, W, H, time, alpha) {
-    g.save(); g.globalAlpha = alpha;
-    g.strokeStyle = 'rgba(190,232,235,.45)'; g.lineWidth = 1;
+  // t: 0 al hundirse, 1 cuando la luz ya casi se fue
+  function abyss(g, W, H, t, time, calm) {
+    const bg = ocean(W, H, calm ? 0 : time, t);
+    if (bg) g.drawImage(bg, 0, 0, W, H);
+    else { g.fillStyle = '#04141a'; g.fillRect(0, 0, W, H); }
+
+    const sunY = H * lerp(.06, -.2, t);
+    // el anillo de oro, como en la caída
+    g.strokeStyle = `rgba(232,176,76,${.75 * (1 - t * .6)})`; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(W / 2, sunY + H * .08, Math.min(H * .34, W * .46), -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ramp(t, .05, .6)); g.stroke();
+
+    // él, boca arriba, con la mano todavía tendida hacia la luz
+    const art = diver(time, .34);
+    if (art) {
+      const size = Math.min(H * .78, W * 1.35) * lerp(1.12, .72, t);
+      const x = W / 2 + (calm ? 0 : Math.sin(time * .45) * 12);
+      const y = H * lerp(.5, .66, t) + (calm ? 0 : Math.sin(time * .7) * 7);
+      const rot = Math.PI - .12 + (calm ? 0 : Math.sin(time * .33) * .06) - t * .18;
+      const body = dye('sink', art, `rgba(6,18,22,${lerp(.34, .66, t)})`);
+      g.save();
+      g.shadowColor = `rgba(255,192,96,${.95 * (1 - t * .6)})`; g.shadowBlur = 38;
+      put(g, body, art, x, y, size, rot);
+      g.restore();
+
+      // el aire que se le escapa
+      if (!calm) {
+        g.lineWidth = 1.2;
+        for (let i = 0; i < 70; i++) {
+          const m = motes[i], life = (time * .14 * (.5 + m.v) + m.y) % 1;
+          const bx = x + (m.x - .5) * size * .16 + Math.sin(life * 14 + m.ph) * (6 + life * 22);
+          const by = y - size * .12 - life * H * .75;
+          const r = m.r * (1.2 + life * 3.2);
+          g.strokeStyle = `rgba(255,232,190,${(1 - life) * .75})`;
+          g.beginPath(); g.arc(bx, by, r, 0, 7); g.stroke();
+          g.fillStyle = `rgba(255,248,225,${(1 - life) * .8})`;
+          g.beginPath(); g.arc(bx - r * .35, by - r * .35, r * .22, 0, 7); g.fill();
+        }
+      }
+    }
+
+    // sus plumas suben mientras él baja
+    if (!calm) {
+      for (let i = 0; i < 24; i++) {
+        const m = motes[i + 70], y = (((m.y - time * .035 * (.4 + m.v)) % 1) + 1) % 1;
+        const near = i % 6 === 0;
+        g.globalAlpha = near ? .85 : .6;
+        Art.drawFeather(g, Art.feathers[i % 3 ? 'grey' : 'white'], m.x * W + Math.sin(time * .8 + m.ph) * 30, y * H * 1.2 - H * .1, m.ph + Math.sin(time * .5 + m.ph) * .8, near ? 90 + m.r * 20 : 18 + m.r * 16);
+      }
+      g.globalAlpha = 1;
+    }
+    // polvo en suspensión
+    g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#ffd58c';
     for (const m of motes) {
-      const y = (((m.y - time * m.v * .03) % 1) + 1) % 1;
-      g.beginPath(); g.arc(m.x * W + Math.sin(time + m.v * 9) * 6, y * H, m.r, 0, 7); g.stroke();
+      const y = (((m.y - time * m.v * .012) % 1) + 1) % 1;
+      g.globalAlpha = (.15 + .45 * Math.abs(Math.sin(time * m.v + m.ph))) * (1 - y * .6);
+      g.beginPath(); g.arc(m.x * W + Math.sin(time * .4 + m.ph) * 18, y * H, m.r, 0, 7); g.fill();
     }
     g.restore();
   }
@@ -114,16 +228,13 @@ const Deep = (() => {
   }
 
   /* ---------- montaje ---------- */
-  function draw(g, { width: W, height: H, d, time, calm }) {
+  function draw(g, { width: W, height: H, d, k, time, calm }) {
     if (d <= 0) return;
     g.save();
     if (d < .3005) {
-      // sigue hundiéndose en lo oscuro
-      g.globalAlpha = ramp(d, 0, .1);
-      water(g, W, H, time);
-      const art = diver(time, .2);
-      if (art) put(g, dye('sink', art, 'rgba(12,52,66,.42)'), art, W / 2 + Math.sin(time * .5) * 12, lerp(H * .3, H * .46, d / .3), Math.min(H, W * 1.5) * .46, Math.sin(time * .4) * .08 + (1 - d / .3) * .5);
-      bubbles(g, W, H, time, 1);
+      // el hundimiento entero: su tramo del relato más la pausa
+      g.globalAlpha = ramp(d, 0, .08);
+      abyss(g, W, H, clamp(d + k * .7), time, calm);
     } else {
       again(g, W, H, d, time, calm);
     }

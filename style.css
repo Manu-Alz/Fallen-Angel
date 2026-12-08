@@ -8,7 +8,7 @@ body {
 }
 
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; }
-#track { height: 2030vh; }
+#track { height: 2350vh; }
 
 #story { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 
