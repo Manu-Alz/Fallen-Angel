@@ -15,9 +15,9 @@ const Hero = (() => {
       cut: true,                   // los PNG ya vienen sin fondo
       // de atrás hacia delante; las alas giran sobre su pivote (hombro)
       layers: [
-        { src: 'assets/ascenso-baja.png?v=14', pivot: [.506, .597], side: -1 },
-        { src: 'assets/ascenso-alta.png?v=14', pivot: [.613, .494], side: 1 },
-        { src: 'assets/ascenso-cuerpo.png?v=14', bones: 1 },
+        { src: 'assets/ascenso-baja.png?v=16', pivot: [.506, .597], side: -1 },
+        { src: 'assets/ascenso-alta.png?v=16', pivot: [.613, .494], side: 1 },
+        { src: 'assets/ascenso-cuerpo.png?v=16', bones: 1 },
       ],
       bones: [
         NONE,
@@ -25,6 +25,17 @@ const Hero = (() => {
         { root: [.583, .696], tip: [.623, .984], radius: [.09, .14], wing: 0 },
       ],
       pins: [FREE, FREE, FREE],
+    },
+    angel: {
+      crop: [0, 0, 420, 552],
+      cut: true,
+      layers: [{ src: 'assets/angel.png', bones: 1 }],
+      bones: [
+        { root: [.64, .54], tip: [.04, .32], radius: [.11, .26], wing: 1 },
+        { root: [.6, .5], tip: [.29, .17], radius: [.07, .17], wing: 1 },
+        NONE,
+      ],
+      pins: [[[.4, .68], [.52, .66], [.03, .08]], [[.55, .62], [.8, .42], [.05, .1]], FREE],
     },
     caida: {
       layers: [{ src: 'assets/icaro.webp', bones: 1 }],

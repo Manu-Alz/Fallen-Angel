@@ -3,7 +3,7 @@
 const Sky = (() => {
   const out = document.createElement('canvas');
   const gl = out.getContext('webgl', { alpha: true, premultipliedAlpha: true });
-  const none = { render: () => null, bank: () => null };
+  const none = { render: () => null, bank: () => null, sun: () => null };
   if (!gl) return none;
 
   const VERT = `
@@ -15,6 +15,7 @@ const Sky = (() => {
     uniform vec2 res;
     uniform vec3 top, bottom, light, shade, flash;
     uniform float time, alt, cover, roll, front, offset;
+    uniform vec3 star;
 
     float hash(vec2 p) {
       p = fract(p * vec2(.1031, .1030));
@@ -48,6 +49,34 @@ const Sky = (() => {
       return vec4(mix(shade, light, lit), d);
     }
 
+    // el sol: superficie que hierve, corona de llamaradas y haces
+    vec4 sunDisc(vec2 uv) {
+      vec2 q = (uv - star.xy) * vec2(res.x / res.y, 1.0);
+      float r = length(q) / star.z;
+      vec2 dir = q / max(length(q), 1e-4);
+      float flame = fbm(dir * 3.2 + vec2(r * 1.6 - time * .22, time * .07));
+      float fine = fbm(dir * 11.0 + vec2(time * .09, r * 3.0 - time * .45));
+      float corona = exp(-(r - 1.0) * (3.4 - flame * 2.6)) * step(.97, r);
+      float rays = pow(fbm(dir * 7.0 + time * .035), 3.0) * 3.2 * exp(-(r - 1.0) * .55) * step(1.0, r);
+      float halo = exp(-max(r - 1.0, 0.0) * 1.25);
+
+      vec3 col = mix(vec3(.96, .45, .12), vec3(1.0, .8, .36), halo);
+      float a = clamp(halo * .55 + rays * .5 + corona * (.55 + fine), 0.0, 1.0);
+      col = mix(col, vec3(1.0, .9, .6), clamp(corona * fine * 1.6, 0.0, 1.0));
+
+      // disco: granulación, manchas más oscuras y borde incandescente
+      float disc = 1.0 - smoothstep(.97, 1.02, r);
+      vec2 s = q / star.z;
+      float boil = fbm(s * 4.5 + vec2(fbm(s * 3.0 + time * .12), fbm(s * 3.0 - time * .1)) * 1.8);
+      float grain = fbm(s * 17.0 + time * .25);
+      vec3 face = mix(vec3(1.0, .62, .13), vec3(1.0, .87, .4), smoothstep(.22, .82, boil));
+      face = mix(face, vec3(1.0, .97, .8), smoothstep(.55, .8, grain) * .6 + (1.0 - smoothstep(0.0, .95, r)) * .85);
+      face += vec3(.25, .12, 0.0) * smoothstep(.75, 1.0, r);
+      col = mix(col, face, disc);
+      a = max(a, disc);
+      return vec4(col * a, a);
+    }
+
     // el banco que él atraviesa: una masa densa con relieve, delante de todo
     vec4 bankCloud(vec2 uv) {
       vec2 p = vec2((uv.x - .5) * res.x / res.y, uv.y - offset) * 3.1;
@@ -65,6 +94,7 @@ const Sky = (() => {
     void main() {
       vec2 uv = gl_FragCoord.xy / res;
       uv.y = 1.0 - uv.y;
+      if (front > 1.5) { gl_FragColor = sunDisc(uv); return; }
       if (front > 0.5) { gl_FragColor = bankCloud(uv); return; }
       vec2 q = (uv - .5) * vec2(res.x / res.y, 1.0);
       q = mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * q;
@@ -104,7 +134,7 @@ const Sky = (() => {
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const u = {};
-  for (const n of ['res', 'top', 'bottom', 'light', 'shade', 'flash', 'time', 'alt', 'cover', 'roll', 'front', 'offset']) u[n] = gl.getUniformLocation(program, n);
+  for (const n of ['res', 'top', 'bottom', 'light', 'shade', 'flash', 'time', 'alt', 'cover', 'roll', 'front', 'offset', 'star']) u[n] = gl.getUniformLocation(program, n);
 
   const rgb = c => c.map(v => v / 255);
 
@@ -120,6 +150,16 @@ const Sky = (() => {
     size(width, height);
     gl.uniform1f(u.front, 1);
     gl.uniform1f(u.offset, offset);
+    gl.uniform1f(u.time, time);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return out;
+  }
+
+  // x, y en fracciones de pantalla; r en alturas
+  function sun({ width, height, x, y, r, time }) {
+    size(width, height);
+    gl.uniform1f(u.front, 2);
+    gl.uniform3f(u.star, x, y, r);
     gl.uniform1f(u.time, time);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return out;
@@ -141,5 +181,5 @@ const Sky = (() => {
     return out;
   }
 
-  return { render, bank };
+  return { render, bank, sun };
 })();

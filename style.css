@@ -8,7 +8,7 @@ body {
 }
 
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; }
-#track { height: 1100vh; }
+#track { height: 1900vh; }
 
 #story { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 
@@ -58,3 +58,8 @@ body {
   .left, .right { left: 6vw; right: 6vw; bottom: 6vh; text-align: left; }
   .beat.title p { letter-spacing: .18em; }
 }
+
+/* Roma amanece: la frase final va arriba, sobre el cielo */
+.end.dawn { top: 6vh; }
+.beat.dawn { color: #231512; text-shadow: 0 0 16px rgba(255, 232, 200, .95); }
+.dawn #again:hover, .dawn #again:focus-visible { background: #231512; color: #f4f1ea; }
