@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fallen Angel — La caída de Ícaro</title>
+  <meta name="description" content="Una película corta que se mueve con tu scroll: la caída de Ícaro.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene" role="img" aria-label="Ícaro asciende hacia el sol, pierde sus plumas y cae al mar"></canvas>
+
+  <main id="story">
+    <section class="beat title" data-from="-1" data-to="0.055">
+      <h1>Fallen Angel</h1>
+      <p><em>La caída de Ícaro</em></p>
+      <span class="hint">desliza para volar</span>
+    </section>
+    <section class="beat left" data-from="0.09" data-to="0.22">
+      <span class="num">I</span><h2>El ascenso</h2>
+      <p>Alas de pluma y cera. Por primera vez, la isla queda abajo.</p>
+    </section>
+    <section class="beat right" data-from="0.27" data-to="0.40">
+      <span class="num">II</span><h2>El sol</h2>
+      <p>«No vueles demasiado alto», dijo su padre. Pero volar era tan fácil.</p>
+    </section>
+    <section class="beat left" data-from="0.45" data-to="0.55">
+      <span class="num">III</span><h2>La cera</h2>
+      <p>Aquello que lo elevó empieza a deshacerse.</p>
+    </section>
+    <section class="beat right" data-from="0.60" data-to="0.74">
+      <span class="num">IV</span><h2>La caída</h2>
+      <p>Bate los brazos. Ya no hay alas, solo aire.</p>
+    </section>
+    <section class="beat left" data-from="0.84" data-to="0.92">
+      <span class="num">V</span><h2>El mar</h2>
+      <p>El agua se cierra sin hacer preguntas.</p>
+    </section>
+    <section class="beat end" data-from="0.955" data-to="2">
+      <p class="quote"><em>Lo que te hace volar<br>también puede hacerte caer.</em></p>
+      <button type="button" id="again">Volver a volar</button>
+    </section>
+  </main>
+
+  <div id="progress" aria-hidden="true"><i></i></div>
+  <div id="track" aria-hidden="true"></div>
+
+  <script src="art.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
