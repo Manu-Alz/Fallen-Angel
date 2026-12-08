@@ -233,7 +233,9 @@ const Deep = (() => {
     if (art) {
       const size = Math.min(H, W * 1.5) * lerp(.4, .26, ramp(d, .3, .55)) * (1 - ramp(d, .57, .66) * .75);
       const y = lerp(lerp(H * .3, H * .58, ramp(d, 0, .55)), H * .5, ramp(d, .56, .64));
-      tinted(g, art, W / 2 + Math.sin(time * .5) * 14, y, size, .3 + Math.sin(time * .4) * .12 + ramp(d, .55, .66) * 3, 'rgba(12,52,66,.42)', 1);
+      // frente a Poseidón se aparta a un lado, y vuelve al centro para caer en la luz
+      const aside = ramp(d, .36, .46) * (1 - ramp(d, .55, .63));
+      tinted(g, art, lerp(W / 2, W * .76, aside) + Math.sin(time * .5) * 14, lerp(y, H * .3, aside), size, .3 + Math.sin(time * .4) * .12 + ramp(d, .55, .66) * 3, 'rgba(12,52,66,.42)', 1);
     }
 
     g.strokeStyle = 'rgba(190,232,235,.4)'; g.lineWidth = 1;
@@ -243,40 +245,57 @@ const Deep = (() => {
     }
   }
 
-  // Poseidón: por ahora una presencia en la oscuridad (ojos, tridente)
+  // el grabado de Poseidón, teñido de mar y con la base perdida en la oscuridad
+  let king = null;
+  const engraving = new Image();
+  engraving.onload = () => {
+    const [c, k] = sheet(engraving.width, engraving.height);
+    k.drawImage(engraving, 0, 0);
+    k.globalCompositeOperation = 'source-atop';
+    const tint = k.createLinearGradient(0, 0, 0, c.height);
+    tint.addColorStop(0, 'rgba(112,220,205,.34)'); tint.addColorStop(.6, 'rgba(26,104,116,.55)'); tint.addColorStop(1, 'rgba(5,30,42,.9)');
+    k.fillStyle = tint; k.fillRect(0, 0, c.width, c.height);
+    k.globalCompositeOperation = 'destination-out';
+    const fade = k.createLinearGradient(0, c.height * .72, 0, c.height);
+    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, '#000');
+    k.fillStyle = fade; k.fillRect(0, c.height * .72, c.width, c.height * .28);
+    king = c;
+  };
+  engraving.src = 'assets/poseidon.png';
+
+  // Poseidón se alza desde el fondo en su carro
   function poseidon(g, d, time, a) {
     const u = Math.min(W, H);
-    const dark = g.createRadialGradient(W / 2, H * .3, 0, W / 2, H * .3, u * .7);
-    dark.addColorStop(0, `rgba(0,8,12,${.92 * a})`); dark.addColorStop(1, 'rgba(0,8,12,0)');
+    const dark = g.createRadialGradient(W / 2, H * .4, 0, W / 2, H * .4, u);
+    dark.addColorStop(0, `rgba(0,10,16,${.82 * a})`); dark.addColorStop(1, `rgba(0,10,16,${.3 * a})`);
     g.fillStyle = dark; g.fillRect(0, 0, W, H);
+    if (!king) return;
+
+    const rise = ramp(d, .34, .47);
+    const w = Math.min(W * .96, H * .78 * king.width / king.height), h = w * king.height / king.width;
+    const x = (W - w) / 2 - w * .03 + Math.sin(time * .45) * 6;
+    const y = lerp(H * 1.05, H * .09, rise) + Math.sin(time * .8) * 7;
 
     g.save();
+    g.globalAlpha = a;
+    g.shadowColor = 'rgba(80,230,210,.75)'; g.shadowBlur = 38;
+    g.drawImage(king, x, y, w, h);
+
+    // la mirada y las puntas del tridente se encienden
+    g.shadowBlur = 0;
     g.globalCompositeOperation = 'lighter';
-    const open = ramp(d, .4, .47);
-    for (const side of [-1, 1]) {
-      const x = W / 2 + side * u * .085, y = H * .24;
-      const eye = g.createRadialGradient(x, y, 0, x, y, u * .07);
-      eye.addColorStop(0, `rgba(200,255,240,${a * open})`); eye.addColorStop(.18, `rgba(60,220,200,${.75 * a * open})`); eye.addColorStop(1, 'rgba(30,160,170,0)');
-      g.fillStyle = eye;
-      g.save(); g.translate(x, y); g.rotate(side * .22); g.scale(1, .34); g.translate(-x, -y);
-      g.fillRect(x - u * .08, y - u * .08, u * .16, u * .16);
-      g.restore();
-    }
-    // tridente que se alza
-    const rise = ramp(d, .43, .52);
-    const x = W / 2 + u * .33, y = lerp(H * 1.25, H * .16, rise) + Math.sin(time) * 5;
-    g.strokeStyle = `rgba(255,214,128,${.9 * a})`; g.shadowColor = '#ffb347'; g.shadowBlur = 24;
-    g.lineWidth = u * .012; g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(x, y); g.lineTo(x, H * 1.4);
-    g.moveTo(x - u * .075, y + u * .02); g.quadraticCurveTo(x - u * .08, y + u * .14, x, y + u * .15);
-    g.quadraticCurveTo(x + u * .08, y + u * .14, x + u * .075, y + u * .02);
-    for (const [px, py] of [[-.075, .02], [0, 0], [.075, .02]]) {
-      g.moveTo(x + u * (px - .022), y + u * (py + .035));
-      g.lineTo(x + u * px, y + u * (py - .02));
-      g.lineTo(x + u * (px + .022), y + u * (py + .035));
-    }
-    g.stroke();
+    const open = ramp(d, .43, .48) * a;
+    const light = (px, py, r, color) => {
+      const cx = x + w * px / king.width, cy = y + h * py / king.height, rad = w * r;
+      const glow = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      glow.addColorStop(0, `rgba(${color},1)`); glow.addColorStop(1, `rgba(${color},0)`);
+      g.fillStyle = glow; g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    };
+    g.globalAlpha = open * (.85 + Math.sin(time * 3) * .15);
+    light(178, 127, .022, '150,255,235');
+    light(204, 127, .022, '150,255,235');
+    g.globalAlpha = open * (.75 + Math.sin(time * 5) * .25);
+    light(45, 38, .13, '255,205,110');
     g.restore();
   }
 
