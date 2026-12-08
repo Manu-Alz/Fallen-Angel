@@ -79,7 +79,7 @@
   //             nombre   punto del relato, cuánto scroll dura (en orden)
   const PAUSES = [
     ['hands', .773, .14], ['laugh', .862, .17],
-    ['mirror', 1.21, .36], ['rider', 1.21, .2],
+    ['rider', 1.21, .2],
   ];
   const END = PAUSES.reduce((sum, [, , len]) => sum + len, LAST);
   const k = {};                       // avance de cada pausa, 0..1
@@ -700,7 +700,8 @@
 
   function drawFinish() {
     const vig = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75);
-    vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, `rgba(0,0,0,${.14 + ramp(p, .5, .7) * .4})`);
+    vig.addColorStop(0, 'rgba(0,0,0,0)'); // el borde oscuro se retira cuando la página vuelve a ser blanca
+    vig.addColorStop(1, `rgba(0,0,0,${(.14 + ramp(p, .5, .7) * .4) * (1 - ramp(d, .3, .31) * .75)})`);
     g.fillStyle = vig; g.fillRect(0, 0, W, H);
     const ox = calm ? 0 : (time * 530) % 256 | 0, oy = calm ? 0 : (time * 370) % 256 | 0;
     g.fillStyle = g.createPattern(Art.grain, 'repeat');
@@ -775,7 +776,6 @@
     if (k.hands > 0 && k.hands < 1) drawBars();
     Moments.drawLaugh(g, { width: W, height: H, k: k.laugh, time: clock, calm });
     Acts.draw(g, { width: W, height: H, s, time: clock, calm });
-    Deep.mirror(g, { width: W, height: H, k: k.mirror, time: clock, calm });
     drawFinish();
     updateText();
     requestAnimationFrame(frame);

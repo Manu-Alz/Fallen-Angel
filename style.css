@@ -8,7 +8,7 @@ body {
 }
 
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; }
-#track { height: 2400vh; }
+#track { height: 2030vh; }
 
 #story { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 
@@ -63,8 +63,7 @@ body {
 .beat.laugh { left: 0; right: 0; bottom: 7vh; margin: 0 auto; max-width: 92vw; text-align: center; color: #f7e7c4; }
 .laugh p { font-family: "Cinzel", serif; text-transform: uppercase; letter-spacing: .12em; font-size: clamp(1.05rem, 2.4vw, 2.1rem); line-height: 1.55; }
 
-/* el final: la frase abajo, y él arriba despegando */
-.beat.end { top: auto; bottom: 6vh; color: #f7ead0; }
-.beat.left.high { top: 9vh; bottom: auto; }
-@media (max-width: 700px) { .beat.left.high { top: 4vh; } }
 .word { display: inline-block; }
+/* el final: de vuelta a la página en blanco */
+.beat.end { top: auto; bottom: 5vh; color: #14110f; text-shadow: 0 0 14px rgba(246, 242, 232, .95), 0 0 6px #f4f1ea; }
+#again:hover, #again:focus-visible { background: #14110f; color: #f4f1ea; }

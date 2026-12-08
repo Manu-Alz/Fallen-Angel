@@ -162,8 +162,10 @@ const Acts = (() => {
   function draw(g, { width: W, height: H, s, time, calm }) {
     if (s <= 0 || s >= 1) return;
     g.save();
-    g.globalAlpha = ramp(s, 0, .12) * (1 - ramp(s, .9, 1));
+    g.globalAlpha = ramp(s, 0, .12);
     emperor(g, W, H, clamp(s / .9), time, calm);
+    g.globalAlpha = ramp(s, .86, 1);
+    g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, W, H);
     g.restore();
   }
 
