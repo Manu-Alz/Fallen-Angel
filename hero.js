@@ -10,7 +10,7 @@ const Hero = (() => {
   const FREE = [[0, 0], [0, 1], [-2, -1]];
   const RIGS = {
     ascenso: {
-      src: 'assets/icaro-ascenso.png',
+      src: 'assets/icaro-ascenso-cut.png',
       crop: [0, 0, 326, 678],
       cut: true,                   // el PNG ya viene sin fondo
       bones: [
