@@ -1,6 +1,6 @@
 # Fallen Angel
 
-Una película corta controlada por el scroll: la caída de Ícaro en nueve actos, del sol a Roma. HTML, CSS, Canvas 2D y WebGL, sin dependencias ni build.
+Una película corta controlada por el scroll: la caída de Ícaro del sol a Roma, entre pinturas que cobran vida. HTML, CSS, Canvas 2D y WebGL, sin dependencias ni build.
 
 ## Verlo en local
 

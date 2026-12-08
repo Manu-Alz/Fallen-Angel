@@ -72,14 +72,34 @@
   const lg = layer.getContext('2d');
   let impact = -9, impactX = 0;
 
-  /* u es el avance total del scroll. p es la "película" de la caída, que se detiene
-     mientras ocurre el rescate (r) y en el fondo del mar cede el paso a los actos d. */
-  const HANDS = .773, HANDS_LEN = .14, LAUGH = .862, LAUGH_LEN = .17;
-  const END = 2.2, HOLD = .69, HOLD_LEN = .16, DEEP = 1.09, CUT = 1.21, CUT_LEN = .4;
+  /* u es el avance del scroll. El relato (w) se detiene en cada pausa para mostrar
+     un plano; p es la "película" de la caída, que además se detiene durante el
+     rescate (r), y en el fondo del mar cede el paso a los actos d. */
+  const HOLD = .69, HOLD_LEN = .16, DEEP = 1.09, LAST = 1.49;
+  //             nombre   punto del relato, cuánto scroll dura (en orden)
+  const PAUSES = [
+    ['flash', .66, .15], ['hands', .773, .14], ['laugh', .862, .17], ['shore', .93, .13],
+    ['foam', 1.075, .12], ['eyes', 1.19, .13], ['god', 1.21, .4],
+  ];
+  const END = PAUSES.reduce((sum, [, , len]) => sum + len, LAST);
+  const k = {};                       // avance de cada pausa, 0..1
+  const start = {};                   // en qué punto del scroll empieza cada una
+  let offset = 0;
+  for (const [name, at, len] of PAUSES) { start[name] = [at + offset, len]; offset += len; }
+  // punto del relato → punto del scroll
+  const toScroll = w => PAUSES.reduce((u, [, at, len]) => w > at ? u + len : u, w);
+  function story_(u) {
+    let past = 0, w = null;
+    for (const [name, at, len] of PAUSES) {
+      const from = start[name][0];
+      k[name] = clamp((u - from) / len);
+      if (w === null && u >= from && u < from + len) w = at;
+      if (u >= from + len) past += len;
+    }
+    return w === null ? u - past : w;
+  }
   let u = 0, p = 0, r = 0, d = 0, s = 0;
   let last = performance.now(), time = 0, clock = 0, bolt = null;
-  // detiene el relato en `at` durante `len` de scroll
-  const pause = (x, at, len) => x < at ? x : x < at + len ? at : x - len;
   const target = () => clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)) * END;
 
   function drawSky(alt) {
@@ -692,7 +712,10 @@
     story.style.color = u > .57 ? '#f4f1ea' : '#14110f';
     story.style.textShadow = u > .57 ? '0 1px 12px rgba(0,0,0,.8)' : '0 0 14px rgba(246,242,232,.9)';
     for (const el of beats) {
-      const from = +el.dataset.from, to = +el.dataset.to;
+      // los textos se miden en el relato, o dentro de una pausa (data-pause, 0..1)
+      const own = start[el.dataset.pause];
+      const place = v => own ? own[0] + v * own[1] : toScroll(v);
+      const from = place(+el.dataset.from), to = place(+el.dataset.to);
       const a = window_(u, from - .02, from + .012, to - .012, to + .02);
       el.style.opacity = a;
       el.style.visibility = a > .01 ? 'visible' : 'hidden';
@@ -717,14 +740,11 @@
     time += dt;
     clock += real;   // las pausas no van en cámara lenta
     u += (target() - u) * (1 - Math.exp(-real * 5));
-    const first = pause(u, HANDS, HANDS_LEN), w = pause(first, LAUGH, LAUGH_LEN);
-    const hands = clamp((u - HANDS) / HANDS_LEN), laugh = clamp((first - LAUGH) / LAUGH_LEN);
+    const w = story_(u);
     p = w < HOLD ? w : w < HOLD + HOLD_LEN ? HOLD : Math.min(.93, w - HOLD_LEN);
     r = clamp((w - HOLD) / HOLD_LEN);
-    // el interludio (s) detiene el viaje en pleno estallido de luz
-    const v = pause(w, CUT, CUT_LEN);
-    d = clamp((v - DEEP) / .4);
-    s = clamp((w - CUT) / CUT_LEN);
+    d = clamp((w - DEEP) / .4);
+    s = k.god;
 
     const [alt] = key(ALT, p);
     const h = hero();
@@ -750,11 +770,12 @@
     drawCloudBank();
     if (wet) drawSinking(h, dt);
     drawWaterFx(h, dt);
-    Moments.drawHands(g, { width: W, height: H, k: hands, time: clock, calm });
-    if (hands > 0 && hands < 1) drawBars();
-    Moments.drawLaugh(g, { width: W, height: H, k: laugh, time: clock, calm });
     Deep.draw(g, { width: W, height: H, d, time, calm });
-    Acts.draw(g, { width: W, height: H, s, time, calm });
+    Moments.drawHands(g, { width: W, height: H, k: k.hands, time: clock, calm });
+    if (k.hands > 0 && k.hands < 1) drawBars();
+    Moments.drawLaugh(g, { width: W, height: H, k: k.laugh, time: clock, calm });
+    Acts.draw(g, { width: W, height: H, s, time: clock, calm });
+    for (const name of Shots.names) Shots.draw(g, name, { width: W, height: H, k: k[name], time: clock, calm });
     drawFinish();
     updateText();
     requestAnimationFrame(frame);
