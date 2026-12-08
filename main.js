@@ -148,16 +148,15 @@
     g.restore();
   }
 
-  // Posición, giro y tamaño según el acto. Giro 0 = el dibujo original (en picada);
-  // giro ~PI lo pone cabeza arriba, con el brazo estirado hacia el sol.
+  // Posición, tamaño y giro de la pose de caída (el giro del ascenso va aparte).
   function hero() {
     const [x, y, rot, scale] = key([
-      [0.00, .50, .67, 3.14, 0.70],
-      [0.20, .50, .54, 2.95, 0.86],
-      [0.40, .50, .52, 3.25, 0.98],
-      [0.50, .50, .50, 2.75, 1.00],
-      [0.57, .50, .47, 1.30, 1.22],
-      [0.63, .51, .50, -.10, 1.18],
+      [0.00, .50, .67, -.90, 0.70],
+      [0.20, .50, .54, -.90, 0.86],
+      [0.40, .50, .52, -.90, 0.98],
+      [0.50, .50, .50, -.90, 1.00],
+      [0.57, .50, .47, -.45, 1.22],
+      [0.63, .51, .50, -.05, 1.18],
       [0.76, .48, .50,  .16, 1.02],
       [0.85, .50, .54, -.08, 0.85],
       [0.94, .50, .80,  .45, 0.50],
@@ -175,28 +174,61 @@
 
   function drawHero(h) {
     const fall = window_(p, .52, .63, .79, .86);
-    const art = Hero.frame({
-      time,
-      flap: calm ? 0 : Math.sin(time * lerp(1.7, 4.2, fall)) * lerp(.075, .045, fall),
-      wind: calm ? 0 : fall,
-      melt: ramp(p, .41, .78) * .8,
-    });
-    if (!art) return;
-    const [img, rw, rh] = art;
-    const w = rw * h.size, ht = rh * h.size;
+    const change = ramp(p, .495, .555);          // de la pose de ascenso a la de caída
     const alpha = 1 - ramp(p, .9, .98);
+    const melt = ramp(p, .41, .78) * .8;
 
-    // estela: copias que quedan arriba mientras él se desploma
-    for (let i = calm ? 0 : 3; i >= 0; i--) {
-      if (i && !fall) continue;
+    const place = (art, x, y, rot, k, a) => {
+      const [img, rw, rh] = art;
+      const w = rw * h.size * k, ht = rh * h.size * k;
       g.save();
-      g.translate(h.x + i * 7 * fall, h.y - i * h.size * .085 * fall);
-      g.rotate(h.rot);
-      const k = 1 - i * .025;
-      g.globalAlpha = alpha * (i ? fall * (.2 - i * .045) : 1);
-      g.drawImage(img, -w * k / 2, -ht * k / 2, w * k, ht * k);
+      g.translate(x, y); g.rotate(rot);
+      g.globalAlpha = a;
+      g.drawImage(img, -w / 2, -ht / 2, w, ht);
       g.restore();
+    };
+
+    if (change < 1) {
+      const beat = calm ? 0 : Math.sin(time * 1.9);
+      const fold = calm ? 0 : .045 * (1 + Math.sin(time * 1.9 + 1.4));
+      const art = Hero.frame('ascenso', {
+        time,
+        angle: [beat * .13, -beat * .13, calm ? 0 : Math.sin(time * 1.2) * .04],
+        squash: [fold, fold, 0],
+        wind: 0,
+        melt,
+      });
+      const [lean] = key([[0, 0], [.2, -.07], [.4, .05], [.48, .12], [.56, .8]], p);
+      // sube con cada golpe de alas
+      if (art) place(art, h.x, h.y - beat * 8 * S, lean + Math.sin(time * .7) * .03, 1, alpha * (1 - change));
     }
+
+    if (change > 0) {
+      const beat = calm ? 0 : Math.sin(time * lerp(1.7, 4.2, fall)) * lerp(.075, .045, fall);
+      const art = Hero.frame('caida', {
+        time, angle: [beat, -beat * .8, 0], squash: [0, 0, 0], wind: calm ? 0 : fall, melt,
+      });
+      if (!art) return;
+      // estela: copias que quedan arriba mientras él se desploma
+      for (let i = calm ? 0 : 3; i >= 0; i--) {
+        if (i && !fall) continue;
+        place(art, h.x + i * 7 * fall, h.y - i * h.size * .085 * fall, h.rot, 1 - i * .025,
+          alpha * change * (i ? fall * (.2 - i * .045) : 1));
+      }
+    }
+  }
+
+  // destello del sol que esconde el cambio de pose
+  function drawFlash(h) {
+    const a = window_(p, .465, .515, .535, .585) * (calm ? .6 : .97);
+    if (!a) return;
+    const r = h.size * 1.1;
+    const light = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, r);
+    light.addColorStop(0, `rgba(255,250,232,${a})`);
+    light.addColorStop(.45, `rgba(255,214,120,${a * .85})`);
+    light.addColorStop(1, 'rgba(255,180,80,0)');
+    g.fillStyle = light;
+    g.fillRect(0, 0, W, H);
   }
 
   // líneas de vértigo que convergen hacia la figura
@@ -371,6 +403,7 @@
     drawStorm(dt);
     drawVertigo(h);
     drawHero(h);
+    drawFlash(h);
     shed(h, dt);
     drawClouds(alt, true);
     drawSea(h, dt);

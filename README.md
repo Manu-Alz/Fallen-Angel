@@ -10,7 +10,7 @@ node serve.mjs
 
 Abrí http://localhost:5173.
 
-La figura es `assets/icaro.webp`; `hero.js` le quita el fondo blanco y anima las alas. Si cambiás el dibujo, ajustá allí el recorte (`CROP`) y los puntos de las alas.
+La figura usa dos dibujos, `assets/icaro-ascenso.png` y `assets/icaro.webp` (caída); `hero.js` le quita el fondo blanco y anima las alas. Si cambiás el dibujo, ajustá allí el recorte y los huesos (`RIGS`).
 
 ## Publicar
 

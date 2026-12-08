@@ -92,7 +92,7 @@ const Art = (() => {
   }
 
   /* Quita el fondo blanco conectado a los bordes, sin tocar los blancos interiores. */
-  function removeBackground(img) {
+  function removeBackground(img, holes) {
     const k = Math.min(1, 1600 / Math.max(img.width, img.height));
     const [c, g] = canvas(Math.round(img.width * k), Math.round(img.height * k));
     g.drawImage(img, 0, 0, c.width, c.height);
@@ -112,6 +112,22 @@ const Art = (() => {
       if (x < W - 1) visit(i + 1);
       if (i >= W) visit(i - W);
       if (i < W * (H - 1)) visit(i + W);
+    }
+    // huecos blancos encerrados por la figura (entre brazo, torso y ala)
+    if (holes) {
+      const white = i => !seen[i] && Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) > 250;
+      for (let start = 0; start < W * H; start++) {
+        if (!white(start)) continue;
+        const area = [start];
+        seen[start] = 1;
+        for (let n = 0; n < area.length; n++) {
+          const i = area[n], x = i % W;
+          for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+            if (j >= 0 && j < W * H && white(j)) { seen[j] = 1; area.push(j); }
+          }
+        }
+        if (area.length > 120) for (const i of area) d[i * 4 + 3] = 0;
+      }
     }
     g.putImageData(data, 0, 0);
     return c;

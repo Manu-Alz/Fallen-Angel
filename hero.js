@@ -1,45 +1,79 @@
-/* Ícaro: el dibujo se monta sobre una malla WebGL para que las alas batan
-   y la cera se las vaya comiendo desde las puntas. */
+/* Ícaro: cada dibujo se monta sobre una malla WebGL con "huesos" propios para que
+   alas y piernas se muevan, y la cera se coma las alas desde las puntas. */
 const Hero = (() => {
-  // recorte del dibujo original (deja fuera los bordes del papel)
-  const CROP = { x: 115, y: 118, w: 1005, h: 1542 };
-  const PAD = .12;                 // margen para que las alas no se corten al batir
+  const PAD = .12;                 // margen para que las alas no se corten al moverse
   const COLS = 48, ROWS = 72;
 
-  const out = document.createElement('canvas');
-  let gl = null, flat = null, uniforms = null, ready = false;
+  /* Coordenadas de cada hueso relativas al recorte (0..1); radios en alturas del recorte.
+     radius: dónde se apaga el movimiento. pin: zona que no se mueve (brazos, torso). */
+  const NONE = { root: [0, 0], tip: [0, 1], radius: [0, .001], wing: 0 };
+  const FREE = [[0, 0], [0, 1], [-2, -1]];
+  const RIGS = {
+    ascenso: {
+      src: 'assets/icaro-ascenso.png',
+      crop: [182, 28, 326, 678],
+      holes: true,
+      bones: [
+        { root: [.638, .468], tip: [.822, .032], radius: [.07, .15], wing: 1 },
+        { root: [.454, .622], tip: [.071, .925], radius: [.09, .17], wing: 1 },
+        { root: [.583, .696], tip: [.623, .984], radius: [.09, .14], wing: 0 },
+      ],
+      pins: [
+        [[.583, .453], [.644, .254], [.025, .06]],
+        [[.439, .571], [.193, .726], [.02, .045]],
+        [[.531, .445], [.592, .696], [.06, .1]],
+      ],
+    },
+    caida: {
+      src: 'assets/icaro.webp',
+      crop: [115, 118, 1005, 1542],
+      holes: false,
+      bones: [
+        { root: [.45, .66], tip: [.08, .02], radius: [.2, .46], wing: 1 },
+        { root: [.63, .76], tip: [.98, .38], radius: [.2, .46], wing: 1 },
+        NONE,
+      ],
+      pins: [FREE, FREE, FREE],
+    },
+  };
 
   const VERT = `
     attribute vec2 uv;
-    uniform float flapL, flapR, time, wind, aspect;
+    uniform vec2 root[3], tip[3], radius[3], pinA[3], pinB[3], pinR[3];
+    uniform float angle[3], squash[3], isWing[3];
+    uniform float time, wind, aspect;
     varying vec2 vUv;
     varying float vWing;
 
-    // peso de un ala: crece del hombro a la punta y se apaga lejos de su eje
-    float wing(vec2 p, vec2 root, vec2 tip) {
-      vec2 axis = tip - root;
-      float t = clamp(dot(p - root, axis) / dot(axis, axis), 0.0, 1.2);
-      float d = length(p - root - axis * t);
-      return smoothstep(0.05, 0.75, t) * (1.0 - smoothstep(0.2, 0.46, d));
-    }
-    vec2 turn(vec2 p, vec2 c, float a) {
-      float s = sin(a), k = cos(a);
-      vec2 q = p - c;
-      return c + vec2(k * q.x - s * q.y, s * q.x + k * q.y);
+    float dist(vec2 p, vec2 a, vec2 b, out float t) {
+      vec2 axis = b - a;
+      t = clamp(dot(p - a, axis) / dot(axis, axis), 0.0, 1.2);
+      return length(p - a - axis * t);
     }
     void main() {
       vec2 A = vec2(aspect, 1.0);
-      vec2 p = uv * A;
-      vec2 rootL = vec2(.45, .66) * A, tipL = vec2(.08, .02) * A;
-      vec2 rootR = vec2(.63, .76) * A, tipR = vec2(.98, .38) * A;
-      float l = wing(p, rootL, tipL), r = wing(p, rootR, tipR);
-      vec2 q = turn(p, rootL, flapL * l);
-      q = turn(q, rootR, flapR * r);
+      vec2 p = uv * A, q = p;
+      float keep = 1.0, t;
+      for (int i = 0; i < 3; i++) {
+        float d = dist(p, pinA[i] * A, pinB[i] * A, t);
+        keep *= smoothstep(pinR[i].x, pinR[i].y, d);
+      }
+      float wings = 0.0;
+      for (int i = 0; i < 3; i++) {
+        vec2 c = root[i] * A;
+        float d = dist(p, c, tip[i] * A, t);
+        float w = smoothstep(0.05, 0.75, t) * (1.0 - smoothstep(radius[i].x, radius[i].y, d));
+        wings = max(wings, w * isWing[i]);
+        w *= mix(1.0, keep, isWing[i]);
+        float s = sin(angle[i] * w), k = cos(angle[i] * w);
+        vec2 v = (q - c) * (1.0 - squash[i] * w);
+        q = c + vec2(k * v.x - s * v.y, s * v.x + k * v.y);
+      }
       // viento: las puntas tiemblan
-      q.x += sin(time * 9.0 + uv.y * 22.0) * .006 * wind * (l + r);
-      q.y += cos(time * 11.0 + uv.x * 25.0) * .006 * wind * (l + r);
+      q.x += sin(time * 9.0 + uv.y * 22.0) * .006 * wind * wings;
+      q.y += cos(time * 11.0 + uv.x * 25.0) * .006 * wind * wings;
       vUv = uv;
-      vWing = max(l, r);
+      vWing = wings * keep;
       vec2 n = (q / A - .5) / (1.0 + ${PAD * 2});
       gl_Position = vec4(n.x * 2.0, -n.y * 2.0, 0.0, 1.0);
     }`;
@@ -68,11 +102,12 @@ const Hero = (() => {
       gl_FragColor = c;
     }`;
 
-  function setup(art) {
+  function setup(rig, art) {
+    const out = rig.out = document.createElement('canvas');
     const k = Math.min(1, 1500 / art.height);
     out.width = Math.round(art.width * k * (1 + PAD * 2));
     out.height = Math.round(art.height * k * (1 + PAD * 2));
-    gl = out.getContext('webgl', { premultipliedAlpha: true });
+    const gl = out.getContext('webgl', { premultipliedAlpha: true });
     if (!gl) return;
 
     const program = gl.createProgram();
@@ -85,7 +120,6 @@ const Hero = (() => {
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       console.warn('Ícaro sin animación de malla:', gl.getProgramInfoLog(program));
-      gl = null;
       return;
     }
     gl.useProgram(program);
@@ -111,38 +145,51 @@ const Hero = (() => {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-    uniforms = {};
-    for (const n of ['flapL', 'flapR', 'time', 'wind', 'melt', 'aspect']) uniforms[n] = gl.getUniformLocation(program, n);
-    gl.uniform1f(uniforms.aspect, art.width / art.height);
+    const u = n => gl.getUniformLocation(program, n);
+    const flat2 = list => new Float32Array(list.flat());
+    gl.uniform2fv(u('root'), flat2(rig.bones.map(b => b.root)));
+    gl.uniform2fv(u('tip'), flat2(rig.bones.map(b => b.tip)));
+    gl.uniform2fv(u('radius'), flat2(rig.bones.map(b => b.radius)));
+    gl.uniform1fv(u('isWing'), new Float32Array(rig.bones.map(b => b.wing)));
+    ['pinA', 'pinB', 'pinR'].forEach((n, i) => gl.uniform2fv(u(n), flat2(rig.pins.map(pin => pin[i]))));
+    gl.uniform1f(u('aspect'), art.width / art.height);
+    rig.uniforms = {};
+    for (const n of ['angle', 'squash', 'time', 'wind', 'melt']) rig.uniforms[n] = u(n);
     gl.viewport(0, 0, out.width, out.height);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    rig.gl = gl;
   }
 
-  const img = new Image();
-  img.onload = () => {
-    const crop = document.createElement('canvas');
-    crop.width = CROP.w; crop.height = CROP.h;
-    crop.getContext('2d').drawImage(img, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, CROP.w, CROP.h);
-    flat = Art.removeBackground(crop);
-    setup(flat);
-    ready = true;
-  };
-  img.src = 'assets/icaro.webp';
+  for (const rig of Object.values(RIGS)) {
+    const img = new Image();
+    img.onload = () => {
+      const [x, y, w, h] = rig.crop;
+      const crop = document.createElement('canvas');
+      crop.width = w; crop.height = h;
+      crop.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
+      rig.flat = Art.removeBackground(crop, rig.holes);
+      setup(rig, rig.flat);
+    };
+    img.src = rig.src;
+  }
 
-  /* Actualiza el cuadro y devuelve [imagen, ancho, alto] relativos a la altura de la figura. */
-  function frame({ time, flap, wind, melt }) {
-    if (!ready) return null;
-    if (!gl) return [flat, flat.width / flat.height, 1];
-    gl.uniform1f(uniforms.flapL, flap);
-    gl.uniform1f(uniforms.flapR, -flap * .8);
+  /* Actualiza una pose y devuelve [imagen, ancho, alto] relativos a la altura de la figura. */
+  function frame(name, { time, angle, squash, wind, melt }) {
+    const rig = RIGS[name];
+    if (!rig.flat) return null;
+    const ratio = rig.flat.width / rig.flat.height;
+    const { gl, uniforms } = rig;
+    if (!gl) return [rig.flat, ratio, 1];
+    gl.uniform1fv(uniforms.angle, new Float32Array(angle));
+    gl.uniform1fv(uniforms.squash, new Float32Array(squash));
     gl.uniform1f(uniforms.time, time);
     gl.uniform1f(uniforms.wind, wind);
     gl.uniform1f(uniforms.melt, melt);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawElements(gl.TRIANGLES, COLS * ROWS * 6, gl.UNSIGNED_SHORT, 0);
     const grow = 1 + PAD * 2;
-    return [out, (flat.width / flat.height) * grow, grow];
+    return [rig.out, ratio * grow, grow];
   }
 
   return { frame };
