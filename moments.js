@@ -162,5 +162,8 @@ const Moments = (() => {
     g.restore();
   }
 
-  return { drawHands, drawLaugh };
+  // los recortes de las manos, para usarlas en el monumento
+  const pieces = () => { if (!cut && hands.ready) prepare(); return cut; };
+
+  return { drawHands, drawLaugh, pieces };
 })();

@@ -78,8 +78,8 @@
   const HOLD = .69, HOLD_LEN = .16, DEEP = 1.09, LAST = 1.49;
   //             nombre   punto del relato, cuánto scroll dura (en orden)
   const PAUSES = [
-    ['flash', .66, .15], ['hands', .773, .14], ['laugh', .862, .17], ['shore', .93, .13],
-    ['foam', 1.075, .12], ['eyes', 1.19, .13], ['god', 1.21, .4],
+    ['flash', .66, .15], ['hands', .773, .14], ['laugh', .862, .17],
+    ['mirror', 1.21, .36], ['god', 1.21, .4],
   ];
   const END = PAUSES.reduce((sum, [, , len]) => sum + len, LAST);
   const k = {};                       // avance de cada pausa, 0..1
@@ -775,6 +775,7 @@
     if (k.hands > 0 && k.hands < 1) drawBars();
     Moments.drawLaugh(g, { width: W, height: H, k: k.laugh, time: clock, calm });
     Acts.draw(g, { width: W, height: H, s, time: clock, calm });
+    Deep.mirror(g, { width: W, height: H, k: k.mirror, time: clock, calm });
     for (const name of Shots.names) Shots.draw(g, name, { width: W, height: H, k: k[name], time: clock, calm });
     drawFinish();
     updateText();

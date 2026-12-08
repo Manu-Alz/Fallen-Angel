@@ -1,5 +1,4 @@
-/* Planos de pintura: destellos antes del rescate, la orilla, la espuma y la mirada.
-   Cada uno depende de su propio avance k (0..1). */
+/* Destellos de pintura antes del rescate. Dependen de su avance k (0..1). */
 const Shots = (() => {
   const clamp = v => Math.min(1, Math.max(0, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -11,7 +10,6 @@ const Shots = (() => {
   const load = src => { const img = new Image(); img.onload = () => { img.ready = true; }; img.src = src; return img; };
   const art = {
     sword: load('assets/espada.webp'), fight: load('assets/lucha.png'), hands: load('assets/manos-cielo.webp'),
-    shore: load('assets/acantilado.webp'), foam: load('assets/espuma.webp'), eyes: load('assets/mirada.png'),
   };
 
   const specks = Array.from({ length: 150 }, () => ({ x: rnd(), y: rnd(), r: .5 + rnd() * 1.9, v: .3 + rnd(), ph: rnd() * 7 }));
@@ -78,12 +76,6 @@ const Shots = (() => {
     return { at: (px, py) => [left + px * w, top + py * h], left, top, w, h };
   }
 
-  function floor(g, W, H, alpha = .82) {
-    const grad = g.createLinearGradient(0, H * .58, 0, H);
-    grad.addColorStop(0, 'rgba(6,5,6,0)'); grad.addColorStop(1, `rgba(6,5,6,${alpha})`);
-    g.fillStyle = grad; g.fillRect(0, H * .58, W, H * .42);
-  }
-
   /* ---------- tres destellos mientras cae: soberbia, lucha, caída ---------- */
   const CUTS = [
     { img: 'sword', fy: [.5, .36], zoom: [1.35, 1.04] },
@@ -119,94 +111,12 @@ const Shots = (() => {
     if (burst) { g.fillStyle = `rgba(255,246,228,${burst})`; g.fillRect(0, 0, W, H); }
   }
 
-  /* ---------- la orilla: alguien todavía le tiende la mano ---------- */
-  function shore(g, W, H, k, time, calm) {
-    const img = art.shore;
-    if (!img.ready) return;
-    backdrop(g, img, W, H, .35);
-    const t = calm ? 1 : ramp(k, 0, .85);
-    const unit = Math.max(H / img.height, Math.min(W / img.width, H / img.height * 1.4));
-    const scale = unit * lerp(2.05, 1.04, t);
-    const at = place(g, img, feather(img), lerp(.74, .5, t), lerp(.37, .5, t), scale, W / 2, H / 2);
-    // el temporal: rocío que sube de las rompientes y un resplandor en el horizonte
-    const [hx, hy] = at(.8, .575);
-    g.save(); g.globalCompositeOperation = 'lighter';
-    glow(g, hx, hy, 260 * scale, '255,214,170', .16 + (calm ? 0 : Math.sin(time * 1.1) * .05));
-    g.restore();
-    drift(g, W, H, time, -.16, -.035, '#eef4f2', .55, .09);
-    const [sx, sy] = at(.72, .86);
-    if (!calm) {
-      for (let i = 0; i < 90; i++) {
-        const s = specks[i], life = (time * s.v * .8 + s.x) % 1;
-        g.globalAlpha = (1 - life) * .8;
-        g.fillStyle = '#fff';
-        g.beginPath(); g.arc(sx + (s.y - .5) * 420 * scale - life * 60, sy - Math.sin(life * Math.PI) * s.r * 62 * scale, s.r, 0, 7); g.fill();
-      }
-      g.globalAlpha = 1;
-    }
-    floor(g, W, H);
-  }
-
-  /* ---------- la espuma: el mar lo recibe ---------- */
-  function foam(g, W, H, k, time, calm) {
-    const img = art.foam;
-    if (!img.ready) return;
-    const t = calm ? 1 : ramp(k, 0, 1);
-    const view = cover(g, img, W, H, lerp(.35, .6, t), lerp(.78, .52, t), lerp(1.3, 1.04, t));
-    // el agua ondula arriba y abajo; el rostro queda quieto
-    if (!calm) {
-      for (const [from, to] of [[0, .22], [.74, 1]]) {
-        for (let y = from; y < to; y += .008) {
-          const edge = from ? ramp(y, from, from + .1) : 1 - ramp(y, to - .1, to);
-          const bend = Math.sin(y * 62 + time * 1.9) * 7 * edge;
-          g.drawImage(img, 0, y * img.height, img.width, img.height * .009, view.left + bend, view.top + y * view.h, view.w, view.h * .009 + .6);
-        }
-      }
-    }
-    g.save(); g.globalCompositeOperation = 'lighter';
-    glow(g, W * (.2 + .6 * t), H * .1, Math.max(W, H) * .55, '170,220,225', .18);
-    g.restore();
-    drift(g, W, H, time, .012, -.04, '#ffffff', .6);
-    floor(g, W, H, .7);
-  }
-
-  /* ---------- la mirada: abre los ojos ---------- */
-  function eyes(g, W, H, k, time, calm) {
-    const img = art.eyes;
-    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    if (!img.ready) return;
-    const open = calm ? 1 : ramp(k, .08, .42);
-    const t = calm ? .5 : ramp(k, .05, 1);
-    const view = cover(g, img, W, H, .565, .6, lerp(1.02, 1.28, t));
-    // sombra que se retira y deja los ojos para el final
-    g.fillStyle = `rgba(0,0,0,${.65 * (1 - open)})`; g.fillRect(0, 0, W, H);
-    const rage = ramp(k, .45, .75) * (calm ? 1 : .85 + Math.sin(time * 4) * .15);
-    g.save(); g.globalCompositeOperation = 'lighter';
-    for (const [px, py] of [[.478, .592], [.708, .628]]) {
-      const [x, y] = view.at(px, py);
-      glow(g, x, y, view.w * .06, '255,60,30', .32 * rage);
-      glow(g, x, y, view.w * .014, '215,235,255', .45 * rage);
-    }
-    g.restore();
-    drift(g, W, H, time, .01, -.07, '#ff7a3c', .55 * rage);
-    // los párpados: dos franjas negras que se separan desde la mirada
-    const [, line] = view.at(.5, .61);
-    const gapUp = lerp(2, line + H * .1, open), gapDown = lerp(2, H - line + H * .1, open);
-    for (const [from, to] of [[line - gapUp, line - gapUp - H], [line + gapDown, line + gapDown + H]]) {
-      const lid = g.createLinearGradient(0, from, 0, from + Math.sign(to - from) * H * .14);
-      lid.addColorStop(0, 'rgba(0,0,0,0)'); lid.addColorStop(1, '#000');
-      g.fillStyle = lid; g.fillRect(0, Math.min(from, to), W, Math.abs(to - from));
-    }
-    floor(g, W, H, .75);
-  }
-
-  const SCENES = { flash, shore, foam, eyes };
+  const SCENES = { flash };
 
   function draw(g, name, { width: W, height: H, k, time, calm }) {
     if (k <= 0 || k >= 1) return;
-    const hard = name === 'flash';   // los destellos entran y salen de golpe
     g.save();
-    g.globalAlpha = hard ? ramp(k, 0, .02) * (1 - ramp(k, .95, 1)) : ramp(k, 0, .13) * (1 - ramp(k, .87, 1));
+    g.globalAlpha = ramp(k, 0, .02) * (1 - ramp(k, .95, 1));   // entran y salen de golpe
     SCENES[name](g, W, H, k, time, calm);
     g.restore();
   }

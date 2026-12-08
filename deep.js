@@ -1,318 +1,381 @@
-/* Los actos del fondo: el abismo que se invierte y Roma.
-   Todo depende de d (0..1), el avance desde que el mar se lo traga. */
+/* Lo que pasa después de la caída: el fondo del mar, el reflejo y el monumento.
+   draw() depende de d (0..1), el avance desde que el mar se lo traga;
+   mirror() depende de k (0..1), la pausa en la que toca su reflejo. */
 const Deep = (() => {
   const clamp = v => Math.min(1, Math.max(0, v));
   const lerp = (a, b, t) => a + (b - a) * t;
   const ramp = (v, a, b) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
   let seed = 91;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-
   const sheet = (w, h) => {
     const c = document.createElement('canvas');
     c.width = Math.max(2, Math.round(w)); c.height = Math.max(2, Math.round(h));
     return [c, c.getContext('2d')];
   };
 
-  /* ---------- arquitectura (se dibuja una vez por tamaño de pantalla) ---------- */
+  const motes = Array.from({ length: 130 }, () => ({ x: rnd(), y: rnd(), r: .5 + rnd() * 1.8, v: .2 + rnd(), ph: rnd() * 7 }));
 
-  // columna estriada con capitel; broken la deja trunca
-  function column(g, x, base, w, h, body, line, broken) {
-    const top = base - h;
-    const grad = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
-    grad.addColorStop(0, body[0]); grad.addColorStop(.38, body[1]); grad.addColorStop(1, body[2]);
-    g.fillStyle = grad;
-    g.beginPath();
-    g.moveTo(x - w * .52, base); g.lineTo(x - w * .44, top);
-    if (broken) { for (let i = 1; i < 6; i++) g.lineTo(x - w * .44 + (w * .88 * i) / 6, top + (rnd() - .3) * w); }
-    g.lineTo(x + w * .44, top); g.lineTo(x + w * .52, base);
-    g.fill();
-    g.strokeStyle = line; g.lineWidth = Math.max(.6, w * .025);
-    for (let i = -3; i <= 3; i++) {
-      g.beginPath(); g.moveTo(x + i * w * .13, base); g.lineTo(x + i * w * .11, top + w * .35); g.stroke();
-    }
-    g.fillStyle = grad;
-    g.fillRect(x - w * .68, base - w * .18, w * 1.36, w * .26);
-    if (broken) return;
-    g.fillRect(x - w * .6, top - w * .12, w * 1.2, w * .22);
-    g.fillRect(x - w * .74, top - w * .34, w * 1.48, w * .22);
-    for (const side of [-1, 1]) { g.beginPath(); g.arc(x + side * w * .55, top - w * .02, w * .17, 0, 7); g.stroke(); }
+  function glow(g, x, y, r, rgb, a) {
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${rgb},${a})`); grad.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = grad; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  function temple(g, x, base, width, colH, body, line, ruined) {
-    const n = 6, cw = width / (n * 2.1);
-    for (let i = 0; i < 3; i++) {
-      g.fillStyle = body[i === 1 ? 1 : 0];
-      g.fillRect(x - width / 2 - cw * (3 - i), base + i * cw * .35, width + cw * (6 - 2 * i), cw * .4);
-    }
-    for (let i = 0; i < n; i++) {
-      const cx = x - width / 2 + (width * i) / (n - 1);
-      const broken = ruined && (i === 4 || i === 5);
-      column(g, cx, base, cw, broken ? colH * (.3 + rnd() * .35) : colH, body, line, broken);
-    }
-    const top = base - colH - cw * .34, right = ruined ? x + width * .2 : x + width / 2 + cw;
-    g.fillStyle = body[1];
-    g.fillRect(x - width / 2 - cw, top - cw * .8, right - (x - width / 2 - cw), cw * .8);
-    g.beginPath();
-    g.moveTo(x - width / 2 - cw * 1.3, top - cw * .8);
-    g.lineTo(x, top - cw * .8 - width * .17);
-    g.lineTo(right, top - cw * .8 - (ruined ? width * .11 : 0));
-    g.lineTo(right, top - cw * .8);
-    g.fill();
-    g.strokeStyle = line; g.stroke();
-  }
-
-  function dome(g, x, base, r, body, line) {
-    g.fillStyle = body[0];
-    g.fillRect(x - r * 1.1, base - r * .7, r * 2.2, r * .7);
-    const grad = g.createLinearGradient(x - r, 0, x + r, 0);
-    grad.addColorStop(0, body[0]); grad.addColorStop(.35, body[1]); grad.addColorStop(1, body[2]);
-    g.fillStyle = grad;
-    g.beginPath(); g.arc(x, base - r * .7, r, Math.PI, 0); g.fill();
-    g.strokeStyle = line;
-    for (let i = -3; i <= 3; i++) {
-      g.beginPath(); g.ellipse(x, base - r * .7, Math.abs(i) * r / 3.4 + .1, r, 0, Math.PI, 0); g.stroke();
-    }
-  }
-
-  let W = 0, H = 0, rome = [];
-
-  function build(w, h) {
-    W = w; H = h; seed = 91;
-    // Roma: acueducto lejano, Coliseo, foro con cipreses
-    const u = Math.min(W, H);
-    const make = draw => { const [c, g] = sheet(W, H); draw(g); return c; };
-    const far = make(g => {
-      const base = H * .66, span = u * .075;
-      g.fillStyle = '#c49a7e';
-      for (let x = -span; x < W + span; x += span) {
-        g.beginPath();
-        g.rect(x, base - u * .13, span + 1, u * .2);
-        g.moveTo(x + span * .86, base + u * .07);
-        g.lineTo(x + span * .86, base - u * .06);
-        g.arc(x + span * .5, base - u * .06, span * .36, 0, Math.PI, true);
-        g.lineTo(x + span * .14, base + u * .07);
-        g.fill('evenodd');
-      }
-      g.fillRect(0, base + u * .06, W, H);
-    });
-    const mid = make(g => {
-      const base = H * .74, cw = Math.min(W * .6, u * .78), x0 = W * .06 - cw * .1;
-      for (let floor = 0; floor < 4; floor++) {
-        const fh = u * .075, y = base - fh * (floor + 1), arches = 13;
-        const right = floor === 3 ? cw * .55 : floor === 2 ? cw * .8 : cw;
-        g.fillStyle = floor % 2 ? '#8f5f48' : '#99674d';
-        g.fillRect(x0, y, right, fh + 1);
-        g.fillStyle = '#4d2c26';
-        for (let i = 0; i < arches; i++) {
-          const ax = x0 + (cw / arches) * (i + .5), r = (cw / arches) * .3;
-          if (ax + r > x0 + right) break;
-          g.beginPath(); g.moveTo(ax - r, y + fh * .86); g.lineTo(ax - r, y + fh * .42);
-          g.arc(ax, y + fh * .42, r, Math.PI, 0); g.lineTo(ax + r, y + fh * .86); g.fill();
-        }
-        g.fillStyle = '#c08d6c'; g.fillRect(x0 - 3, y - 3, right + 6, 5);
-      }
-      temple(g, W * .84, base - u * .02, u * .3, u * .19, ['#b98a6d', '#e0b795', '#8c5f4b'], 'rgba(90,50,35,.5)', false);
-      g.fillStyle = '#8a5b45'; g.fillRect(0, base, W, H);
-    });
-    const near = make(g => {
-      const base = H * .84;
-      for (const [px, s] of [[.03, 1], [.1, .72], [.93, .9], [.99, .66], [.72, .45], [.27, .4]]) {
-        const h = u * .42 * s;
-        g.fillStyle = '#2c2420';
-        g.beginPath(); g.moveTo(W * px, base - h);
-        g.bezierCurveTo(W * px + h * .17, base - h * .55, W * px + h * .13, base, W * px, base);
-        g.bezierCurveTo(W * px - h * .13, base, W * px - h * .17, base - h * .55, W * px, base - h);
-        g.fill();
-      }
-      const grad = g.createLinearGradient(0, base - 10, 0, H);
-      grad.addColorStop(0, '#5a3d31'); grad.addColorStop(1, '#1d1310');
-      g.fillStyle = grad; g.fillRect(0, base - 4, W, H);
-      g.strokeStyle = 'rgba(255,214,170,.18)';
-      for (let i = 0; i < 12; i++) { const y = base + i * i * 1.4; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-      for (let i = -14; i <= 14; i++) { g.beginPath(); g.moveTo(W / 2 + i * u * .05, base); g.lineTo(W / 2 + i * u * .24, H); g.stroke(); }
-    });
-    rome = [{ img: far, z: .3 }, { img: mid, z: .6 }, { img: near, z: 1 }];
-  }
-
-  const motes = Array.from({ length: 110 }, () => ({ x: rnd(), y: rnd(), r: .5 + rnd() * 1.8, v: .2 + rnd() }));
-  const spurts = Array.from({ length: 260 }, () => ({ t: rnd(), a: rnd(), j: rnd() }));
-  const choir = new Image();   // grabado sobre blanco: al multiplicar queda solo la tinta
-  choir.onload = () => { choir.ready = true; };
-  choir.src = 'assets/angeles.png';
-  let figure = null;   // lienzo para teñir a Ícaro
-
-  // Ícaro (pose dada) teñido de un color, en el contexto indicado
-  function tinted(g, art, x, y, size, rot, color, alpha) {
-    const [img, rw, rh] = art;
-    if (!figure) figure = sheet(2, 2);
-    const [c, f] = figure;
-    c.width = img.width; c.height = img.height;
+  // una figura de Hero teñida de un color; cada nombre tiene su lienzo
+  const dyes = {};
+  function dye(name, art, color) {
+    const [img] = art;
+    const [c, f] = dyes[name] || (dyes[name] = sheet(2, 2));
+    if (c.width !== img.width || c.height !== img.height) { c.width = img.width; c.height = img.height; }
+    f.globalCompositeOperation = 'copy';
     f.drawImage(img, 0, 0);
     f.globalCompositeOperation = 'source-atop';
     f.fillStyle = color;
     f.fillRect(0, 0, c.width, c.height);
-    g.save();
-    g.translate(x, y); g.rotate(rot); g.globalAlpha = alpha;
-    g.drawImage(c, -rw * size / 2, -rh * size / 2, rw * size, rh * size);
-    g.restore();
+    return c;
   }
+  const put = (g, img, art, x, y, size, rot = 0) => {
+    g.save(); g.translate(x, y); g.rotate(rot);
+    g.drawImage(img, -art[1] * size / 2, -art[2] * size / 2, art[1] * size, art[2] * size);
+    g.restore();
+  };
 
-  const sinking = time => Hero.frame('caida', { time, angle: [Math.sin(time) * .05, -Math.sin(time) * .04, 0], squash: [0, 0, 0], wind: 0, melt: .8 });
+  const diver = (time, melt) => Hero.frame('caida', { time, angle: [Math.sin(time * .8) * .05, -Math.sin(time * .8) * .04, 0], squash: [0, 0, 0], wind: .25, melt });
 
-  /* ---------- el fondo del mar ---------- */
-  function abyss(g, d, time) {
+  function water(g, W, H, time) {
     const grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#0b2c3a'); grad.addColorStop(.55, '#07202b'); grad.addColorStop(1, '#01070b');
-    g.fillStyle = grad; g.fillRect(-W, -H, W * 3, H * 3);
-
-    // luz que se filtra desde arriba
+    grad.addColorStop(0, '#0c2f3d'); grad.addColorStop(.55, '#061a24'); grad.addColorStop(1, '#010609');
+    g.fillStyle = grad; g.fillRect(0, 0, W, H);
     g.save(); g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 9; i++) {
       const x = W * (i / 8) + Math.sin(time * .35 + i * 1.7) * 60;
       const ray = g.createLinearGradient(0, 0, 0, H * .95);
-      ray.addColorStop(0, `rgba(90,200,200,${.085 + .04 * Math.sin(time + i)})`); ray.addColorStop(1, 'rgba(90,200,200,0)');
+      ray.addColorStop(0, `rgba(90,200,200,${.08 + .04 * Math.sin(time + i)})`); ray.addColorStop(1, 'rgba(90,200,200,0)');
       g.fillStyle = ray;
       g.beginPath(); g.moveTo(x, -10); g.lineTo(x + 40, -10); g.lineTo(x - 40, H); g.lineTo(x - 190, H); g.fill();
     }
     g.restore();
+  }
 
-    // Ícaro sigue hundiéndose, hacia la luz del fondo
-    const art = sinking(time);
-    if (art) {
-      const size = Math.min(H, W * 1.5) * .42 * (1 - ramp(d, .1, .34) * .72);
-      const y = lerp(H * .42, H * .5, ramp(d, 0, .25));
-      tinted(g, art, W / 2 + Math.sin(time * .5) * 14, y, size, .3 + Math.sin(time * .4) * .12 + ramp(d, .08, .34) * 3, 'rgba(12,52,66,.42)', 1);
-    }
-
-    g.strokeStyle = 'rgba(190,232,235,.4)'; g.lineWidth = 1;
+  function bubbles(g, W, H, time, alpha) {
+    g.save(); g.globalAlpha = alpha;
+    g.strokeStyle = 'rgba(190,232,235,.45)'; g.lineWidth = 1;
     for (const m of motes) {
-      const y = (((m.y - time * m.v * .025) % 1) + 1) % 1;
+      const y = (((m.y - time * m.v * .03) % 1) + 1) % 1;
       g.beginPath(); g.arc(m.x * W + Math.sin(time + m.v * 9) * 6, y * H, m.r, 0, 7); g.stroke();
     }
+    g.restore();
   }
 
-  /* ---------- Roma ---------- */
-  function romeScene(g, d, time) {
+  /* ---------- el reflejo: baja la mano y otra mano sube a buscarla ---------- */
+  let scene = null;
+  const shards = [];
+  function breakUp() {
+    // triángulos que cubren la pantalla (en 0..1), para romper el espejo
+    const cols = 7, rows = 6;
+    const pts = [];
+    for (let y = 0; y <= rows; y++) for (let x = 0; x <= cols; x++) {
+      const edge = x === 0 || y === 0 || x === cols || y === rows;
+      pts.push([x / cols + (edge ? 0 : (rnd() - .5) * .1), y / rows + (edge ? 0 : (rnd() - .5) * .11)]);
+    }
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const a = pts[y * (cols + 1) + x], b = pts[y * (cols + 1) + x + 1], c = pts[(y + 1) * (cols + 1) + x], d = pts[(y + 1) * (cols + 1) + x + 1];
+      for (const tri of [[a, b, c], [b, d, c]]) {
+        const mid = [(tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3];
+        shards.push({ tri, mid, late: Math.hypot(mid[0] - .5, mid[1] - .5) * .45, spin: (rnd() - .5) * 2.6, push: .5 + rnd() });
+      }
+    }
+  }
+
+  function reflection(g, W, H, k, time, calm) {
+    water(g, W, H, time);
+    const line = H * .52;
+    const size = Math.min(H * .66, W * 1.15);
+    const meet = calm ? 1 : ramp(k, .04, .48);
+    const turned = ramp(k, .5, .72);                    // el oro lo recorre
+    const gap = (1 - meet) * H * .17 + 2 + (calm ? 0 : Math.sin(time * 1.6) * 2 * (1 - turned));
+    // la punta de los dedos está en (.052, .49) del alto de la figura
+    const x = W / 2 - size * .052, y = line - gap - size * .49;
+
+    const art = diver(time, .12);
+    if (!art) return;
+    const above = dye('above', art, `rgba(${lerp(20, 255, turned) | 0},${lerp(60, 196, turned) | 0},${lerp(76, 100, turned) | 0},.42)`);
+
+    // el otro, del lado de abajo: de mármol y oro, ondulando
+    const [img, g2] = dyes.below || (dyes.below = sheet(2, 2));
+    if (img.width !== Math.round(W) || img.height !== Math.round(H)) { img.width = Math.round(W); img.height = Math.round(H); }
+    g2.clearRect(0, 0, W, H);
+    g2.save(); g2.translate(0, line * 2); g2.scale(1, -1);
+    put(g2, dye('gold', art, 'rgba(255,198,104,.58)'), art, x, y, size);
+    g2.restore();
+    g.save();
+    g.globalAlpha = .55 + .45 * Math.max(meet * .6, turned);
+    for (let row = Math.round(line); row < H; row += 4) {
+      const depth = (row - line) / (H - line);
+      const bend = calm ? 0 : Math.sin(row * .06 - time * 2.4) * (1.5 + depth * 13) * (1 - turned * .6);
+      g.drawImage(img, 0, row, img.width, 4, bend, row, W, 4.6);
+    }
+    g.restore();
+
+    g.save();
+    if (turned) { g.shadowColor = `rgba(255,200,110,${turned})`; g.shadowBlur = 34; }
+    put(g, above, art, x, y, size);
+    g.restore();
+
+    // la superficie del espejo
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const touch = ramp(k, .45, .52);
+    const skin = g.createLinearGradient(0, 0, W, 0);
+    skin.addColorStop(0, 'rgba(120,220,220,0)'); skin.addColorStop(.5, `rgba(${touch ? '255,224,160' : '150,225,225'},${.35 + .5 * touch})`); skin.addColorStop(1, 'rgba(120,220,220,0)');
+    g.fillStyle = skin; g.fillRect(0, line - 1, W, 2);
+    if (touch) {
+      const burst = ramp(k, .47, .8);
+      for (let i = 0; i < 4; i++) {
+        const ring = clamp(burst * 1.5 - i * .17);
+        if (!ring) continue;
+        g.strokeStyle = `rgba(255,214,140,${(1 - ring) * .9})`; g.lineWidth = 2.4 - i * .4;
+        g.beginPath(); g.ellipse(W / 2, line, ring * W * .6, ring * H * .1, 0, 0, 7); g.stroke();
+      }
+      const r = size * (.12 + burst * .5);
+      glow(g, W / 2, line, r * 2, '255,196,100', .6 * touch);
+      glow(g, W / 2, line, r * .35, '255,248,225', touch);
+      g.globalAlpha = touch * (1 - ramp(k, .72, .85) * .5);
+      g.drawImage(Art.foam, W / 2 - r * 5, line - r * .08, r * 10, r * .16);
+    }
+    g.restore();
+    bubbles(g, W, H, time, 1 - turned * .6);
+  }
+
+  function mirror(g, { width: W, height: H, k, time, calm }) {
+    if (k <= 0 || k >= 1) return;
+    const crack = calm ? 0 : ramp(k, .76, 1);
+    g.save();
+    g.globalAlpha = ramp(k, 0, .08);
+    if (!crack) {
+      reflection(g, W, H, k, time, calm);
+      if (calm) { g.fillStyle = `rgba(4,3,3,${ramp(k, .9, 1)})`; g.fillRect(0, 0, W, H); }
+      g.restore();
+      return;
+    }
+    if (!shards.length) breakUp();
+    if (!scene) scene = sheet(W, H);
+    const [c, s] = scene;
+    if (c.width !== Math.round(W) || c.height !== Math.round(H)) { c.width = Math.round(W); c.height = Math.round(H); }
+    reflection(s, W, H, k, time, calm);
+
+    // el espejo estalla: detrás solo quedan la noche y las chispas
+    g.fillStyle = '#040303'; g.fillRect(0, 0, W, H);
+    g.save(); g.globalCompositeOperation = 'lighter';
+    glow(g, W / 2, H * .52, Math.max(W, H) * .5 * (1 - crack * .5), '255,170,70', .7 * (1 - crack));
+    g.fillStyle = '#ffca78';
+    g.globalAlpha = 1 - crack;
+    for (const m of motes) {
+      const dist = crack * m.v * Math.max(W, H) * .55;
+      g.beginPath(); g.arc(W / 2 + Math.cos(m.ph) * dist, H * .52 + Math.sin(m.ph) * dist, m.r * 1.5, 0, 7); g.fill();
+    }
+    g.restore();
+    for (const piece of shards) {
+      const t = clamp((crack - piece.late * .5) / (1 - piece.late * .5));
+      const e = t * t;
+      const mx = piece.mid[0] * W, my = piece.mid[1] * H;
+      g.save();
+      g.globalAlpha = 1 - ramp(t, .6, 1);
+      g.translate(mx + (mx - W / 2) * e * 1.7 * piece.push, my + (my - H * .52) * e * 1.7 * piece.push + e * H * .2);
+      g.rotate(piece.spin * e);
+      g.scale(1 + e * .35, (1 + e * .35) * (1 - Math.abs(Math.sin(t * piece.spin * 2)) * .4));
+      g.translate(-mx, -my);
+      g.beginPath();
+      piece.tri.forEach(([px, py], i) => g[i ? 'lineTo' : 'moveTo'](px * W, py * H));
+      g.closePath();
+      g.strokeStyle = `rgba(255,232,190,${Math.min(1, crack * 5) * (1 - t)})`; g.lineWidth = 1.4; g.stroke();
+      g.clip();
+      g.drawImage(c, 0, 0, W, H);
+      g.restore();
+    }
+    g.restore();
+  }
+
+  /* ---------- el monumento: la piedra se acuerda de cómo volar ---------- */
+  function pedestal(g, W, H, top, width, fade) {
+    const x = W / 2;
+    const block = (y, w, h) => {
+      const grad = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+      grad.addColorStop(0, '#1b1210'); grad.addColorStop(.3, '#6d5244'); grad.addColorStop(.52, '#4a362d'); grad.addColorStop(1, '#120c0b');
+      g.fillStyle = grad; g.fillRect(x - w / 2, y, w, h);
+      g.fillStyle = 'rgba(255,206,140,.55)'; g.fillRect(x - w / 2, y, w, 2);
+    };
+    block(top, width * 1.14, width * .07);
+    block(top + width * .07, width, H);
+    block(top + width * .52, width * 1.2, width * .08);
+    block(top + width * .6, width * 1.4, H);
+
+    // la inscripción, tallada
+    g.save();
+    g.globalAlpha = fade;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const carve = (text, y, size) => {
+      g.font = `700 ${size}px Cinzel, Georgia, serif`;
+      g.fillStyle = 'rgba(10,6,4,.9)'; g.fillText(text, x - 1, y - 1.5, width * .9);
+      g.fillStyle = '#d9a957'; g.fillText(text, x, y, width * .9);
+    };
+    carve('I C A R V S', top + width * .21, width * .13);
+    carve('CECIDIT · VT · VOLARET', top + width * .37, width * .056);
+    g.restore();
+  }
+
+  function monument(g, W, H, d, time, calm) {
+    const rise = calm ? 0 : ramp(d, .8, .98);        // despega
+    const wake = ramp(d, .72, .86);                  // la piedra se agrieta
+    const tilt = calm ? 1 : ramp(d, .31, .58);       // la cámara sube desde la inscripción
     const sky = Sky.render({
       width: W, height: H,
-      top: [88, 112, 164], bottom: [255, 196, 128], light: [255, 238, 208], shade: [176, 106, 110],
-      cover: .46, time, alt: time * .012, roll: 0, flash: [0, 0, 0],
+      top: [20, 14, 26], bottom: [lerp(140, 232, wake), lerp(70, 140, wake), 48],
+      light: [255, lerp(190, 222, wake), 140], shade: [34, 18, 28],
+      cover: lerp(.66, .46, wake), time, alt: time * .02 + tilt * 1.4 + rise * 3, roll: 0, flash: [0, 0, 0],
     });
-    if (sky) g.drawImage(sky, -2, -2, W + 4, H + 4);
-    else { g.fillStyle = '#e8b184'; g.fillRect(0, 0, W, H); }
+    if (sky) g.drawImage(sky, 0, 0, W, H);
+    else { g.fillStyle = '#4a2418'; g.fillRect(0, 0, W, H); }
 
-    const sx = W * .66, sy = H * .55, r = Math.min(W, H) * .5;
-    const glow = g.createRadialGradient(sx, sy, 0, sx, sy, r);
-    glow.addColorStop(0, 'rgba(255,248,215,1)'); glow.addColorStop(.12, 'rgba(255,220,150,.85)'); glow.addColorStop(1, 'rgba(255,180,100,0)');
-    g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    const size = Math.min(H * .62, W * 1.05);
+    const top = H * .76;                              // donde apoya los pies
+    const width = Math.min(W * .72, H * .56);
+    const lift = rise * H * .3;
 
-    const pan = ramp(d, .35, .85);
-    if (choir.ready) {
-      const cw = Math.min(W * .34, H * .62), ch = cw * choir.height / choir.width;
-      const cx = lerp(W * 1.02, W * (W > H ? .66 : .45), ramp(d, .4, .9));
-      g.save();
-      g.globalCompositeOperation = 'multiply';
-      g.globalAlpha = .85;
-      g.drawImage(choir, cx, H * (W > H ? .08 : .27) + Math.sin(time * .8) * 9, cw, ch);
-      g.restore();
-    }
-    rome.forEach(({ img, z }) => g.drawImage(img, 0, (1 - pan) * H * .16 * z, W, H));
-
-    fountain(g, d, time, (1 - pan) * H * .16);
-
-    // palomas
-    g.strokeStyle = 'rgba(60,36,32,.75)'; g.lineWidth = 1.6;
-    for (let i = 0; i < 9; i++) {
-      const x = ((time * .035 + i * .037 + (i % 3) * .02) % 1.3) * W - W * .1;
-      const y = H * (.3 + (i % 4) * .025) - Math.sin(time * .6 + i) * 14;
-      const w = 7 + (i % 3) * 2, flap = Math.sin(time * 9 + i) * w * .6;
-      g.beginPath(); g.moveTo(x - w, y - flap); g.quadraticCurveTo(x, y + 3, x + w, y - flap); g.stroke();
-    }
-  }
-
-  // fuente con la estatua: es él, convertido en mármol
-  function fountain(g, d, time, drop) {
-    const u = Math.min(W, H * .9), x = W / 2, y = H * .87 + drop;
-    const size = Math.min(H * .5, W * 1.05);
-    const stone = (cy, w, h) => {
-      const grad = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
-      grad.addColorStop(0, '#a98a76'); grad.addColorStop(.35, '#f1dfc8'); grad.addColorStop(1, '#8d6c5b');
-      g.fillStyle = grad;
-      g.fillRect(x - w / 2, cy, w, h);
-      g.fillStyle = 'rgba(255,240,218,.8)'; g.fillRect(x - w / 2 - 4, cy - 3, w + 8, 5);
-    };
-    stone(y - u * .12, u * .16, u * .12);          // pedestal
-
-    // al final, las alas de piedra vuelven a moverse
-    const alive = ramp(d, .86, .95);
-    const beat = Math.sin(time * 1.9) * alive;
-    const art = Hero.frame('ascenso', { time, angle: [0, 0, 0], squash: [0, 0, 0], turn: beat * .15, lag: beat * .05, fold: 0, wind: 0, melt: 0 });
-    if (art) tinted(g, art, x, y - u * .12 - size * .48 - alive * 14, size, 0, `rgba(240,196,150,${.32 - alive * .18})`, 1);
-
-    // chorros
     g.save();
-    g.strokeStyle = 'rgba(236,248,255,.75)'; g.lineWidth = 1.7; g.lineCap = 'round';
-    g.beginPath();
-    for (const s of spurts) {
-      const t = (s.t + time * .65) % 1, side = s.a < .5 ? -1 : 1, reach = u * (.13 + (s.a % .5) * .34);
-      const at = k => [x + side * (u * .07 + reach * k) + (s.j - .5) * 9, y - u * .075 - Math.sin(k * Math.PI) * u * .17 + k * u * .1];
-      g.moveTo(...at(t)); g.lineTo(...at(Math.min(1, t + .03)));
+    // al principio la cámara está baja y cerca de la piedra
+    const zoom = lerp(1.35, 1, tilt);
+    g.translate(W / 2, H * .5); g.scale(zoom, zoom); g.translate(-W / 2, -H * .5 - (1 - tilt) * H * .24);
+
+    const cy = top - size * .47 - lift;
+    const k = 1 - rise * .22;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const heart = size * (.55 + wake * .45);
+    glow(g, W / 2, cy - size * .08, heart * 1.3, '255,170,80', .32 + wake * .3);
+    glow(g, W / 2, cy - size * .08, heart * .45, '255,236,190', .3 + wake * .45);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + (calm ? 0 : time * .05), len = Math.hypot(W, H);
+      const half = .022 + (i % 3) * .016;
+      const ray = g.createRadialGradient(W / 2, cy, 0, W / 2, cy, len * .6);
+      ray.addColorStop(0, `rgba(255,208,130,${.1 + wake * .15})`); ray.addColorStop(1, 'rgba(255,180,90,0)');
+      g.fillStyle = ray;
+      g.beginPath(); g.moveTo(W / 2, cy);
+      g.lineTo(W / 2 + Math.cos(a - half) * len, cy + Math.sin(a - half) * len);
+      g.lineTo(W / 2 + Math.cos(a + half) * len, cy + Math.sin(a + half) * len);
+      g.fill();
     }
-    g.stroke();
     g.restore();
 
-    // pileta
-    const water = g.createLinearGradient(0, y - u * .02, 0, y + u * .03);
-    water.addColorStop(0, '#7fb0b8'); water.addColorStop(1, '#3c6b78');
-    g.fillStyle = water;
-    g.beginPath(); g.ellipse(x, y, u * .36, u * .045, 0, 0, 7); g.fill();
-    g.strokeStyle = '#f1dfc8'; g.lineWidth = u * .016; g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1;
-    for (let i = 0; i < 3; i++) {
-      const k = (time * .4 + i / 3) % 1;
-      g.globalAlpha = 1 - k;
-      g.beginPath(); g.ellipse(x, y, u * .08 + k * u * .26, u * .01 + k * u * .031, 0, 0, 7); g.stroke();
-    }
-    g.globalAlpha = 1;
-    stone(y + u * .02, u * .66, u * .05);
-  }
+    g.save();
+    g.globalAlpha *= 1 - ramp(d, .8, .88);        // la piedra queda atrás
+    pedestal(g, W, H, top, width, g.globalAlpha);
+    g.restore();
 
-  /* ---------- montaje, con el giro que convierte el abismo en cielo ---------- */
-  function draw(g, { width, height, d, time, calm }) {
-    if (d <= 0) return;
-    if (width !== W || height !== H) build(width, height);
-    const turn = ramp(d, .2, .4);
-    const reach = Math.hypot(W, H) / Math.min(W, H);
-    const spin = (angle, scene) => {
+    // él: piedra primero, carne y oro cuando despierta
+    const beat = calm ? 0 : Math.sin(time * 2.1) * wake;
+    const art = Hero.frame('ascenso', {
+      time, angle: [0, 0, 0], squash: [0, 0, 0],
+      turn: beat * .2, lag: calm ? 0 : Math.sin(time * 2.1 - 1.2) * .09 * wake, fold: .05 * wake * (1 + beat), wind: 0, melt: 0,
+    });
+    if (art) {
+      const stone = 1 - wake;
+      const skin = dye('statue', art, `rgba(${lerp(255, 96, stone) | 0},${lerp(208, 70, stone) | 0},${lerp(130, 60, stone) | 0},${lerp(.2, .46, stone)})`);
       g.save();
-      g.translate(W / 2, H / 2);
-      if (!calm) {
-        g.rotate(angle);
-        const k = 1 + Math.abs(Math.sin(angle)) * (reach - 1);   // sin esquinas vacías
-        g.scale(k, k);
+      g.shadowColor = `rgba(255,196,100,${.7 + wake * .3})`; g.shadowBlur = 16 + wake * 34;
+      put(g, skin, art, W / 2, cy, size * k);
+      g.restore();
+    }
+    // esquirlas de la piedra que se desprende
+    if (wake && !calm) {
+      g.fillStyle = '#7a5d4c';
+      for (let i = 0; i < 60; i++) {
+        const m = motes[i], t = clamp((d - .73 - m.x * .1) / .2);
+        if (!t || t === 1) continue;
+        const px = W / 2 + (m.x - .5) * size * .6 + (m.x - .5) * t * size * .7;
+        const py = top - m.y * size * .8 - lift * .3 + t * t * H * .7;
+        g.save(); g.translate(px, py); g.rotate(m.ph + t * 7 * m.v);
+        g.beginPath(); g.moveTo(-m.r * 3, -m.r); g.lineTo(m.r * 3, -m.r * 2); g.lineTo(m.r, m.r * 3); g.fill();
+        g.restore();
       }
-      g.translate(-W / 2, -H / 2);
-      scene(g, d, time);
-      g.restore();
-    };
-
-    g.save();
-    g.globalAlpha = ramp(d, 0, .1);
-    if (turn < .5) spin(turn * Math.PI, abyss);
-    else spin((turn - 1) * Math.PI, romeScene);
+    }
     g.restore();
 
-    // la luz del fondo: crece, lo inunda todo en mitad del giro y se retira
-    const light = ramp(d, .08, .3) * (1 - ramp(d, .31, .52));
-    if (light > 0) {
-      const r = lerp(Math.min(W, H) * .08, Math.hypot(W, H), ramp(d, .19, .3));
-      const grad = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, r);
-      grad.addColorStop(0, `rgba(255,252,235,${light})`);
-      grad.addColorStop(.45, `rgba(255,222,160,${light * .92})`);
-      grad.addColorStop(1, 'rgba(255,190,110,0)');
-      g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    reaching(g, W, H, ramp(d, .5, .68) * (1 - ramp(d, .9, 1) * .45), time, rise, calm);
+
+    // plumas y polvo de oro que lo siguen
+    if (rise && !calm) {
+      for (let i = 0; i < 22; i++) {
+        const m = motes[i + 60], t = (time * .12 * m.v + m.y) % 1;
+        g.globalAlpha = rise * (1 - t);
+        Art.drawFeather(g, Art.feathers.white, W / 2 + (m.x - .5) * W * .5 + Math.sin(time + m.ph) * 20, H * (.35 + t * .7), m.ph + time * (m.v - .6), 18 + m.r * 18);
+      }
+      g.globalAlpha = 1;
+    }
+    g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#ffca78';
+    for (const m of motes) {
+      const y = (((m.y - time * m.v * .03) % 1) + 1) % 1;
+      g.globalAlpha = .25 + .5 * Math.abs(Math.sin(time * m.v + m.ph));
+      g.beginPath(); g.arc(m.x * W + Math.sin(time * .5 + m.ph) * 16, y * H, m.r, 0, 7); g.fill();
+    }
+    g.restore();
+
+    // sombra abajo para la última frase
+    const floor = g.createLinearGradient(0, H * .6, 0, H);
+    floor.addColorStop(0, 'rgba(8,4,4,0)'); floor.addColorStop(1, `rgba(8,4,4,${.55 + .4 * ramp(d, .82, .9)})`);
+    g.fillStyle = floor; g.fillRect(0, H * .6, W, H * .4);
+  }
+
+  // las manos de la pintura, ahora en sombra, tendidas hacia él desde abajo
+  const shadows = {};
+  function reaching(g, W, H, a, time, rise, calm) {
+    const pieces = Moments.pieces();
+    if (!a || !pieces) return;
+    for (const side of ['left', 'right']) {
+      if (shadows[side]) continue;
+      const [c, s] = sheet(676, 1200);
+      s.drawImage(pieces[side], 0, 0);
+      s.globalCompositeOperation = 'source-atop';
+      s.fillStyle = 'rgba(12,5,5,.9)'; s.fillRect(0, 0, 676, 1200);
+      shadows[side] = c;
+    }
+    const list = [   // [lado, x, escala, inclinación, retraso]
+      ['left', .07, .9, .3, .2], ['right', .93, 1, -.3, 0], ['right', .22, .7, -.05, .5],
+      ['left', .79, .72, .08, .35], ['left', .33, .5, .22, .7], ['right', .68, .52, -.2, .6],
+    ];
+    for (const [side, px, big, lean, late] of list) {
+      const t = ramp(a, late * .5, .5 + late * .5);
+      if (!t) continue;
+      const scale = Math.min(H, W * 1.1) * .0012 * big;
+      const tip = side === 'left' ? [316, 612] : [330, 604];
+      const sway = calm ? 0 : Math.sin(time * 1.1 + late * 9);
+      g.save();
+      g.translate(W * px + sway * 6, H - 300 * scale * t + (1 - t) * H * .25 - rise * 14 * big);
+      g.rotate((side === 'left' ? -Math.PI / 2 : Math.PI / 2) + lean + sway * .025);
+      g.shadowColor = 'rgba(255,170,80,.75)'; g.shadowBlur = 12;
+      g.drawImage(shadows[side], -tip[0] * scale, -tip[1] * scale, 676 * scale, 1200 * scale);
+      g.restore();
     }
   }
 
-  return { draw };
+  /* ---------- montaje ---------- */
+  function draw(g, { width: W, height: H, d, time, calm }) {
+    if (d <= 0) return;
+    g.save();
+    if (d < .3005) {
+      // sigue hundiéndose; el reflejo lo espera más abajo
+      g.globalAlpha = ramp(d, 0, .1);
+      water(g, W, H, time);
+      const art = diver(time, .2);
+      if (art) put(g, dye('sink', art, 'rgba(12,52,66,.42)'), art, W / 2 + Math.sin(time * .5) * 12, lerp(H * .3, H * .46, d / .3), Math.min(H, W * 1.5) * .46, Math.sin(time * .4) * .08 + (1 - d / .3) * .5);
+      bubbles(g, W, H, time, 1);
+    } else {
+      g.fillStyle = '#040303'; g.fillRect(0, 0, W, H);
+      g.globalAlpha = ramp(d, .3, .37);
+      monument(g, W, H, d, time, calm);
+    }
+    g.restore();
+  }
+
+  return { draw, mirror };
 })();

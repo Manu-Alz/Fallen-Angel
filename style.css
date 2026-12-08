@@ -8,7 +8,7 @@ body {
 }
 
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; }
-#track { height: 2930vh; }
+#track { height: 2750vh; }
 
 #story { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 
@@ -59,11 +59,6 @@ body {
   .beat.title p { letter-spacing: .18em; }
 }
 
-/* Roma amanece: la frase final va arriba, sobre el cielo */
-.end.dawn { top: 6vh; }
-.beat.dawn { color: #231512; text-shadow: 0 0 16px rgba(255, 232, 200, .95); }
-.dawn #again:hover, .dawn #again:focus-visible { background: #231512; color: #f4f1ea; }
-
 /* el oráculo: la frase que se talla palabra por palabra */
 .beat.oracle { left: 6vw; top: 50%; translate: 0 -50%; max-width: min(30rem, 40vw); color: #f4efe4; }
 .oracle p { font-family: "Cinzel", serif; text-transform: uppercase; letter-spacing: .14em; font-size: clamp(1.1rem, 2.1vw, 1.9rem); line-height: 1.6; }
@@ -72,7 +67,6 @@ body {
 @media (max-width: 700px), (orientation: portrait) {
   .beat.oracle { left: 6vw; right: 6vw; top: 5vh; translate: none; max-width: none; text-align: center; }
 }
-.beat.left.dawn { color: #f4efe4; text-shadow: 0 1px 14px rgba(0, 0, 0, .9); }
 
 /* la risa al caer */
 .beat.laugh { left: 0; right: 0; bottom: 7vh; margin: 0 auto; max-width: 92vw; text-align: center; color: #f7e7c4; }
@@ -81,4 +75,8 @@ body {
 /* los destellos: una palabra latina por golpe */
 .beat.latin { left: 0; right: 0; bottom: 8vh; margin: 0 auto; max-width: 96vw; text-align: center; color: #f7efe0; text-shadow: 0 2px 24px rgba(0, 0, 0, .95), 0 0 6px rgba(0, 0, 0, .9); }
 .latin p { font-family: "Cinzel", serif; font-weight: 700; text-transform: uppercase; letter-spacing: .3em; font-size: clamp(2.2rem, 8vw, 6.5rem); }
-.beat.shot { color: #f4efe4; }
+
+/* el final: la frase abajo, y él arriba despegando */
+.beat.end { top: auto; bottom: 6vh; color: #f7ead0; }
+.beat.left.high { top: 9vh; bottom: auto; }
+@media (max-width: 700px) { .beat.left.high { top: 4vh; } }
