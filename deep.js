@@ -14,6 +14,12 @@ const Deep = (() => {
 
   const motes = Array.from({ length: 130 }, () => ({ x: rnd(), y: rnd(), r: .5 + rnd() * 1.8, v: .2 + rnd(), ph: rnd() * 7 }));
 
+  function glow(g, x, y, r, rgb, a) {
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${rgb},${a})`); grad.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = grad; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
   // una figura de Hero teñida de un color; cada nombre tiene su lienzo
   const dyes = {};
   function dye(name, art, color) {
@@ -70,6 +76,24 @@ const Deep = (() => {
     });
     if (sky) g.drawImage(sky, 0, 0, W, H);
     else { g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, W, H); }
+
+    // un sol de oro lo espera, y un anillo se cierra a su alrededor
+    const cx = W / 2, cy = H * .31, reach = Math.min(H * .34, W * .46);
+    g.save();
+    glow(g, cx, cy, reach * 2.4, '236,188,92', .42 * t);
+    glow(g, cx, cy, reach * .8, '255,250,232', .95 * t);
+    g.translate(cx, cy);
+    g.rotate(calm ? 0 : time * .03);
+    for (let i = 0; i < 48; i++) {
+      g.rotate(Math.PI / 24);
+      g.fillStyle = `rgba(190,140,48,${(i % 2 ? .08 : .14) * t})`;
+      g.beginPath(); g.moveTo(reach * 1.08, -1); g.lineTo(reach * (i % 2 ? 1.5 : 2.1), 0); g.lineTo(reach * 1.08, 1); g.fill();
+    }
+    g.restore();
+    g.strokeStyle = 'rgba(184,134,43,.8)'; g.lineWidth = 1.4;
+    for (const [r, from] of [[1, .4], [1.08, .52]]) {
+      g.beginPath(); g.arc(cx, cy, reach * r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ramp(d, from, from + .4)); g.stroke();
+    }
 
     const beat = calm ? 0 : Math.sin(time * 1.9);
     const art = Hero.frame('ascenso', {

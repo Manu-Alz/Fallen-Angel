@@ -7,53 +7,70 @@
   <meta name="description" content="A short film that moves with your scroll: the fall of Icarus.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=26">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
   <canvas id="scene" role="img" aria-label="Icarus flies to the sun, falls into the sea, and one day flies again"></canvas>
 
   <main id="story">
     <section class="beat title" data-from="-1" data-to="0.055">
+      <span class="overline">A myth in seven chapters</span>
       <h1>Fallen Angel</h1>
       <p><em>The fall of Icarus</em></p>
       <span class="hint">scroll to fly</span>
     </section>
-    <section class="beat left" data-from="0.09" data-to="0.22">
-      <span class="num">I</span><h2>The ascent</h2>
-      <p>Wax and feathers. For the first time, the island is beneath him.</p>
+    <section class="beat chapter left" data-from="0.09" data-to="0.22">
+      <span class="num">I <i></i> Crete</span>
+      <h2>The ascent</h2>
+      <span class="rule" aria-hidden="true"></span>
+      <p>King Minos locked Daedalus and his son inside the labyrinth the old man had built himself. The land was guarded. The sea was watched. No one thought to guard the sky.</p>
     </section>
-    <section class="beat right" data-from="0.27" data-to="0.4">
-      <span class="num">II</span><h2>The sun</h2>
-      <p>“Not too high,” his father said. But flying was so easy.</p>
+    <section class="beat chapter right" data-from="0.27" data-to="0.4">
+      <span class="num">II <i></i> Open sky</span>
+      <h2>The sun</h2>
+      <span class="rule" aria-hidden="true"></span>
+      <p>“Fly too low and the sea will drown your wings. Fly too high and the sun will take them.” Icarus nodded. Nobody had warned him the sky would feel like this.</p>
     </section>
-    <section class="beat left" data-from="0.45" data-to="0.55">
-      <span class="num">III</span><h2>The wax</h2>
-      <p>Everything that lifted him begins to let go.</p>
+    <section class="beat chapter left" data-from="0.45" data-to="0.55">
+      <span class="num">III <i></i> Too close</span>
+      <h2>The wax</h2>
+      <span class="rule" aria-hidden="true"></span>
+      <p>His father had bound every feather by hand, with linen thread and candle wax. One by one, warmed by the god he was flying to meet, they began to let go.</p>
     </section>
-    <section class="beat right" data-from="0.585" data-to="0.675">
-      <span class="num">IV</span><h2>The fall</h2>
-      <p>He beats his arms. There are no wings. Only air.</p>
+    <section class="beat chapter right" data-from="0.585" data-to="0.675">
+      <span class="num">IV <i></i> Between worlds</span>
+      <h2>The fall</h2>
+      <span class="rule" aria-hidden="true"></span>
+      <p>He beat his arms and found nothing there. High above, Daedalus screamed his name into the wind, and could do nothing but watch it grow small.</p>
     </section>
-    <section class="beat left" data-from="0.715" data-to="0.845">
-      <span class="num">V</span><h2>The hand</h2>
-      <p>Someone disobeys heaven for him. Their fingers almost touch.</p>
+    <section class="beat chapter left" data-from="0.715" data-to="0.845">
+      <span class="num">V <i></i> The storm</span>
+      <h2>The hand</h2>
+      <span class="rule" aria-hidden="true"></span>
+      <p>Heaven has one law: never interfere. One angel broke it, and dove after him. For a single breath, their fingers almost touched.</p>
     </section>
     <section class="beat laugh" data-step=".0042" data-pause="laugh" data-from=".18" data-to=".87">
       <p><span class="word">He</span> <span class="word">laughed</span> <span class="word">as</span> <span class="word">he</span> <span class="word">fell,</span><br>
       <span class="word">for</span> <span class="word">he</span> <span class="word">knew</span> <span class="word">that</span> <span class="word">to</span> <span class="word">fall</span><br>
       <span class="word">means</span> <span class="word">to</span> <span class="word">once</span> <span class="word">have</span> <span class="word">soared.</span></p>
     </section>
-    <section class="beat right" data-from="0.975" data-to="1.05">
-      <span class="num">VI</span><h2>The sea</h2>
-      <p>The water closes without asking his name.</p>
+    <section class="beat chapter right" data-from="0.975" data-to="1.05">
+      <span class="num">VI <i></i> The Aegean</span>
+      <h2>The sea</h2>
+      <span class="rule" aria-hidden="true"></span>
+      <p>The water closed over him without a sound. Only a ring on the surface, a few drifting feathers, and an old man circling, calling.</p>
     </section>
-    <section class="beat left" data-pause="rider" data-from=".2" data-to=".85">
-      <span class="num">VII</span><h2>New Rome</h2>
-      <p>Men cannot keep their gods from falling. So they raise them again, in stone.</p>
+    <section class="beat chapter left" data-pause="rider" data-from=".2" data-to=".85">
+      <span class="num">VII <i></i> Centuries later</span>
+      <h2>New Rome</h2>
+      <span class="rule" aria-hidden="true"></span>
+      <p>Rome learned his story and taught its children to stay low. Its greatest sons did not listen. They raised their swords at the same sun, and the world remembers their names.</p>
     </section>
     <section class="beat end" data-from="1.34" data-to="3">
-      <p class="quote"><em>What made him fall<br>made him eternal.</em></p>
+      <p class="quote">Better a sky that burns you<br>than a life spent looking up at it.</p>
+      <span class="rule" aria-hidden="true"></span>
+      <p class="coda">The sea where he fell still carries his name.</p>
       <button type="button" id="again">Fly again</button>
     </section>
   </main>
@@ -61,12 +78,12 @@
   <div id="progress" aria-hidden="true"><i></i></div>
   <div id="track" aria-hidden="true"></div>
 
-  <script src="art.js?v=26"></script>
-  <script src="hero.js?v=26"></script>
-  <script src="sky.js?v=26"></script>
-  <script src="deep.js?v=26"></script>
-  <script src="acts.js?v=26"></script>
-  <script src="moments.js?v=26"></script>
-  <script src="main.js?v=26"></script>
+  <script src="art.js?v=27"></script>
+  <script src="hero.js?v=27"></script>
+  <script src="sky.js?v=27"></script>
+  <script src="deep.js?v=27"></script>
+  <script src="acts.js?v=27"></script>
+  <script src="moments.js?v=27"></script>
+  <script src="main.js?v=27"></script>
 </body>
 </html>

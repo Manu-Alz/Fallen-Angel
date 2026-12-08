@@ -710,6 +710,7 @@
 
   function updateText() {
     // texto claro cuando el fondo se oscurece
+    story.classList.toggle('night', u > .57);
     story.style.color = u > .57 ? '#f4f1ea' : '#14110f';
     story.style.textShadow = u > .57 ? '0 1px 12px rgba(0,0,0,.8)' : '0 0 14px rgba(246,242,232,.9)';
     for (const el of beats) {
@@ -719,6 +720,7 @@
       const from = place(+el.dataset.from), to = place(+el.dataset.to);
       const a = window_(u, from - .02, from + .012, to - .012, to + .02);
       el.style.opacity = a;
+      el.style.setProperty('--a', a);   // las líneas del capítulo entran una tras otra
       el.style.visibility = a > .01 ? 'visible' : 'hidden';
       el.style.transform = `translateY(${(1 - a) * (u < from + .02 ? 30 : -30)}px)`;
       // las palabras del oráculo aparecen una a una, al ritmo del scroll
