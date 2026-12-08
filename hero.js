@@ -15,9 +15,9 @@ const Hero = (() => {
       cut: true,                   // los PNG ya vienen sin fondo
       // de atrás hacia delante; las alas giran sobre su pivote (hombro)
       layers: [
-        { src: 'assets/ascenso-baja.png', pivot: [.506, .597], side: -1 },
-        { src: 'assets/ascenso-alta.png', pivot: [.613, .494], side: 1 },
-        { src: 'assets/ascenso-cuerpo.png', bones: 1 },
+        { src: 'assets/ascenso-baja.png?v=9', pivot: [.506, .597], side: -1 },
+        { src: 'assets/ascenso-alta.png?v=9', pivot: [.613, .494], side: 1 },
+        { src: 'assets/ascenso-cuerpo.png?v=9', bones: 1 },
       ],
       bones: [
         NONE,
