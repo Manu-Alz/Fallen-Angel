@@ -11,8 +11,8 @@ const Hero = (() => {
   const RIGS = {
     ascenso: {
       src: 'assets/icaro-ascenso.png',
-      crop: [182, 28, 326, 678],
-      holes: true,
+      crop: [0, 0, 326, 678],
+      cut: true,                   // el PNG ya viene sin fondo
       bones: [
         { root: [.638, .468], tip: [.822, .032], radius: [.07, .15], wing: 1 },
         { root: [.454, .622], tip: [.071, .925], radius: [.09, .17], wing: 1 },
@@ -27,7 +27,6 @@ const Hero = (() => {
     caida: {
       src: 'assets/icaro.webp',
       crop: [115, 118, 1005, 1542],
-      holes: false,
       bones: [
         { root: [.45, .66], tip: [.08, .02], radius: [.2, .46], wing: 1 },
         { root: [.63, .76], tip: [.98, .38], radius: [.2, .46], wing: 1 },
@@ -168,7 +167,7 @@ const Hero = (() => {
       const crop = document.createElement('canvas');
       crop.width = w; crop.height = h;
       crop.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
-      rig.flat = Art.removeBackground(crop, rig.holes);
+      rig.flat = rig.cut ? crop : Art.removeBackground(crop);
       setup(rig, rig.flat);
     };
     img.src = rig.src;

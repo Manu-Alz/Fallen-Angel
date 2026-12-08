@@ -172,9 +172,23 @@
     };
   }
 
+  // copia de la figura teñida de luz dorada
+  const tint = document.createElement('canvas');
+  const tg = tint.getContext('2d');
+  function lit(img) {
+    tint.width = img.width >> 1; tint.height = img.height >> 1;
+    tg.drawImage(img, 0, 0, tint.width, tint.height);
+    tg.globalCompositeOperation = 'source-in';
+    tg.fillStyle = '#fff0c4';
+    tg.fillRect(0, 0, tint.width, tint.height);
+    return tint;
+  }
+
   function drawHero(h) {
     const fall = window_(p, .52, .63, .79, .86);
-    const change = ramp(p, .495, .555);          // de la pose de ascenso a la de caída
+    // de una pose a otra: primero se vuelve luz, ahí se funden las siluetas, y emerge la otra
+    const change = ramp(p, .49, .58);
+    const glow = window_(p, .43, .52, .55, .65);
     const alpha = 1 - ramp(p, .9, .98);
     const melt = ramp(p, .41, .78) * .8;
 
@@ -185,6 +199,11 @@
       g.translate(x, y); g.rotate(rot);
       g.globalAlpha = a;
       g.drawImage(img, -w / 2, -ht / 2, w, ht);
+      if (glow > .01) {
+        g.globalAlpha = a * glow;
+        g.shadowColor = '#ffd778'; g.shadowBlur = 40 * glow;
+        g.drawImage(lit(img), -w / 2, -ht / 2, w, ht);
+      }
       g.restore();
     };
 
@@ -198,7 +217,7 @@
         wind: 0,
         melt,
       });
-      const [lean] = key([[0, 0], [.2, -.07], [.4, .05], [.48, .12], [.56, .8]], p);
+      const [lean] = key([[0, 0], [.2, -.07], [.4, .05], [.48, .25], [.59, 1.15]], p);
       // sube con cada golpe de alas
       if (art) place(art, h.x, h.y - beat * 8 * S, lean + Math.sin(time * .7) * .03, 1, alpha * (1 - change));
     }
@@ -220,7 +239,7 @@
 
   // destello del sol que esconde el cambio de pose
   function drawFlash(h) {
-    const a = window_(p, .465, .515, .535, .585) * (calm ? .6 : .97);
+    const a = window_(p, .43, .52, .55, .66) * (calm ? .4 : .7);
     if (!a) return;
     const r = h.size * 1.1;
     const light = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, r);
