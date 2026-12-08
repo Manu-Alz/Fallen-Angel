@@ -1,7 +1,8 @@
-/* Ícaro: cada dibujo se monta sobre una malla WebGL con "huesos" propios para que
-   alas y piernas se muevan, y la cera se coma las alas desde las puntas. */
+/* Ícaro: cada dibujo se monta sobre una malla WebGL. En el ascenso las alas son capas
+   aparte que giran enteras desde el hombro, detrás del cuerpo; en la caída, una sola
+   imagen se deforma con "huesos". La cera se come las alas desde las puntas. */
 const Hero = (() => {
-  const PAD = .12;                 // margen para que las alas no se corten al moverse
+  const PAD = .2;                  // margen para que las alas no se corten al moverse
   const COLS = 48, ROWS = 72;
 
   /* Coordenadas de cada hueso relativas al recorte (0..1); radios en alturas del recorte.
@@ -10,22 +11,23 @@ const Hero = (() => {
   const FREE = [[0, 0], [0, 1], [-2, -1]];
   const RIGS = {
     ascenso: {
-      src: 'assets/icaro-ascenso-cut.png',
       crop: [0, 0, 326, 678],
-      cut: true,                   // el PNG ya viene sin fondo
+      cut: true,                   // los PNG ya vienen sin fondo
+      // de atrás hacia delante; las alas giran sobre su pivote (hombro)
+      layers: [
+        { src: 'assets/ascenso-baja.png', pivot: [.506, .597], side: -1 },
+        { src: 'assets/ascenso-alta.png', pivot: [.613, .494], side: 1 },
+        { src: 'assets/ascenso-cuerpo.png', bones: 1 },
+      ],
       bones: [
-        { root: [.638, .468], tip: [.822, .032], radius: [.07, .15], wing: 1 },
-        { root: [.454, .622], tip: [.071, .925], radius: [.09, .17], wing: 1 },
+        NONE,
+        NONE,
         { root: [.583, .696], tip: [.623, .984], radius: [.09, .14], wing: 0 },
       ],
-      pins: [
-        [[.583, .453], [.644, .254], [.025, .06]],
-        [[.439, .571], [.193, .726], [.02, .045]],
-        [[.531, .445], [.592, .696], [.06, .1]],
-      ],
+      pins: [FREE, FREE, FREE],
     },
     caida: {
-      src: 'assets/icaro.webp',
+      layers: [{ src: 'assets/icaro.webp', bones: 1 }],
       crop: [115, 118, 1005, 1542],
       bones: [
         { root: [.45, .66], tip: [.08, .02], radius: [.2, .46], wing: 1 },
@@ -41,6 +43,8 @@ const Hero = (() => {
     uniform vec2 root[3], tip[3], radius[3], pinA[3], pinB[3], pinR[3];
     uniform float angle[3], squash[3], isWing[3];
     uniform float time, wind, aspect;
+    uniform vec2 pivot;
+    uniform float rigid, turn, lag, fold, useBones;
     varying vec2 vUv;
     varying float vWing;
 
@@ -62,11 +66,22 @@ const Hero = (() => {
         vec2 c = root[i] * A;
         float d = dist(p, c, tip[i] * A, t);
         float w = smoothstep(0.05, 0.75, t) * (1.0 - smoothstep(radius[i].x, radius[i].y, d));
-        wings = max(wings, w * isWing[i]);
+        wings = max(wings, w * isWing[i] * useBones);
         w *= mix(1.0, keep, isWing[i]);
+        w *= useBones;
         float s = sin(angle[i] * w), k = cos(angle[i] * w);
         vec2 v = (q - c) * (1.0 - squash[i] * w);
         q = c + vec2(k * v.x - s * v.y, s * v.x + k * v.y);
+      }
+      // ala entera: gira desde el hombro y la punta llega un poco después
+      if (rigid > 0.5) {
+        vec2 c = pivot * A;
+        float r = clamp(length(p - c) / 0.55, 0.0, 1.0);
+        float a = turn + lag * r * r;
+        vec2 v = (p - c) * (1.0 - fold * (0.4 + 0.6 * r));
+        q = c + vec2(cos(a) * v.x - sin(a) * v.y, sin(a) * v.x + cos(a) * v.y);
+        wings = smoothstep(0.2, 1.0, r);
+        keep = 1.0;
       }
       // viento: las puntas tiemblan
       q.x += sin(time * 9.0 + uv.y * 22.0) * .006 * wind * wings;
@@ -101,8 +116,9 @@ const Hero = (() => {
       gl_FragColor = c;
     }`;
 
-  function setup(rig, art) {
+  function setup(rig) {
     const out = rig.out = document.createElement('canvas');
+    const [art] = rig.images;
     const k = Math.min(1, 1500 / art.height);
     out.width = Math.round(art.width * k * (1 + PAD * 2));
     out.height = Math.round(art.height * k * (1 + PAD * 2));
@@ -137,12 +153,16 @@ const Hero = (() => {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    rig.textures = rig.images.map(image => {
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return texture;
+    });
 
     const u = n => gl.getUniformLocation(program, n);
     const flat2 = list => new Float32Array(list.flat());
@@ -153,7 +173,7 @@ const Hero = (() => {
     ['pinA', 'pinB', 'pinR'].forEach((n, i) => gl.uniform2fv(u(n), flat2(rig.pins.map(pin => pin[i]))));
     gl.uniform1f(u('aspect'), art.width / art.height);
     rig.uniforms = {};
-    for (const n of ['angle', 'squash', 'time', 'wind', 'melt']) rig.uniforms[n] = u(n);
+    for (const n of ['angle', 'squash', 'time', 'wind', 'melt', 'pivot', 'rigid', 'turn', 'lag', 'fold', 'useBones']) rig.uniforms[n] = u(n);
     gl.viewport(0, 0, out.width, out.height);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -161,32 +181,56 @@ const Hero = (() => {
   }
 
   for (const rig of Object.values(RIGS)) {
-    const img = new Image();
-    img.onload = () => {
-      const [x, y, w, h] = rig.crop;
-      const crop = document.createElement('canvas');
-      crop.width = w; crop.height = h;
-      crop.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
-      rig.flat = rig.cut ? crop : Art.removeBackground(crop);
-      setup(rig, rig.flat);
-    };
-    img.src = rig.src;
+    let pending = rig.layers.length;
+    const loaded = [];
+    rig.layers.forEach((layer, i) => {
+      const img = new Image();
+      img.onload = () => {
+        const [x, y, w, h] = rig.crop;
+        const crop = document.createElement('canvas');
+        crop.width = w; crop.height = h;
+        crop.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
+        loaded[i] = rig.cut ? crop : Art.removeBackground(crop);
+        if (--pending) return;
+        rig.images = loaded;
+        setup(rig);
+      };
+      img.src = layer.src;
+    });
   }
 
   /* Actualiza una pose y devuelve [imagen, ancho, alto] relativos a la altura de la figura. */
-  function frame(name, { time, angle, squash, wind, melt }) {
+  function frame(name, { time, angle, squash, wind, melt, turn = 0, lag = 0, fold = 0 }) {
     const rig = RIGS[name];
-    if (!rig.flat) return null;
-    const ratio = rig.flat.width / rig.flat.height;
+    if (!rig.images) return null;
+    const [first] = rig.images;
+    const ratio = first.width / first.height;
     const { gl, uniforms } = rig;
-    if (!gl) return [rig.flat, ratio, 1];
+    if (!gl) {
+      if (!rig.flat) {
+        rig.flat = document.createElement('canvas');
+        rig.flat.width = first.width; rig.flat.height = first.height;
+        for (const image of rig.images) rig.flat.getContext('2d').drawImage(image, 0, 0);
+      }
+      return [rig.flat, ratio, 1];
+    }
     gl.uniform1fv(uniforms.angle, new Float32Array(angle));
     gl.uniform1fv(uniforms.squash, new Float32Array(squash));
     gl.uniform1f(uniforms.time, time);
     gl.uniform1f(uniforms.wind, wind);
     gl.uniform1f(uniforms.melt, melt);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.drawElements(gl.TRIANGLES, COLS * ROWS * 6, gl.UNSIGNED_SHORT, 0);
+    rig.layers.forEach((layer, i) => {
+      const side = layer.side || 0;
+      gl.uniform1f(uniforms.rigid, side ? 1 : 0);
+      gl.uniform2fv(uniforms.pivot, layer.pivot || [0, 0]);
+      gl.uniform1f(uniforms.turn, side * turn);
+      gl.uniform1f(uniforms.lag, side * lag);
+      gl.uniform1f(uniforms.fold, side ? fold : 0);
+      gl.uniform1f(uniforms.useBones, layer.bones || 0);
+      gl.bindTexture(gl.TEXTURE_2D, rig.textures[i]);
+      gl.drawElements(gl.TRIANGLES, COLS * ROWS * 6, gl.UNSIGNED_SHORT, 0);
+    });
     const grow = 1 + PAD * 2;
     return [rig.out, ratio * grow, grow];
   }

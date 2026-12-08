@@ -172,23 +172,9 @@
     };
   }
 
-  // copia de la figura teñida de luz dorada
-  const tint = document.createElement('canvas');
-  const tg = tint.getContext('2d');
-  function lit(img) {
-    tint.width = img.width >> 1; tint.height = img.height >> 1;
-    tg.drawImage(img, 0, 0, tint.width, tint.height);
-    tg.globalCompositeOperation = 'source-in';
-    tg.fillStyle = '#fff0c4';
-    tg.fillRect(0, 0, tint.width, tint.height);
-    return tint;
-  }
-
   function drawHero(h) {
     const fall = window_(p, .52, .63, .79, .86);
-    // de una pose a otra: primero se vuelve luz, ahí se funden las siluetas, y emerge la otra
-    const change = ramp(p, .49, .58);
-    const glow = window_(p, .43, .52, .55, .65);
+    const change = ramp(p, .527, .543);          // ocurre dentro de la nube, no se ve
     const alpha = 1 - ramp(p, .9, .98);
     const melt = ramp(p, .41, .78) * .8;
 
@@ -199,11 +185,6 @@
       g.translate(x, y); g.rotate(rot);
       g.globalAlpha = a;
       g.drawImage(img, -w / 2, -ht / 2, w, ht);
-      if (glow > .01) {
-        g.globalAlpha = a * glow;
-        g.shadowColor = '#ffd778'; g.shadowBlur = 40 * glow;
-        g.drawImage(lit(img), -w / 2, -ht / 2, w, ht);
-      }
       g.restore();
     };
 
@@ -212,12 +193,15 @@
       const fold = calm ? 0 : .045 * (1 + Math.sin(time * 1.9 + 1.4));
       const art = Hero.frame('ascenso', {
         time,
-        angle: [beat * .13, -beat * .13, calm ? 0 : Math.sin(time * 1.2) * .04],
-        squash: [fold, fold, 0],
+        angle: [0, 0, calm ? 0 : Math.sin(time * 1.2) * .04],
+        squash: [0, 0, 0],
+        turn: beat * .17,
+        lag: calm ? 0 : Math.sin(time * 1.9 - 1.2) * .08,
+        fold,
         wind: 0,
         melt,
       });
-      const [lean] = key([[0, 0], [.2, -.07], [.4, .05], [.48, .25], [.59, 1.15]], p);
+      const [lean] = key([[0, 0], [.2, -.07], [.4, .05], [.48, .2], [.545, .85]], p);
       // sube con cada golpe de alas
       if (art) place(art, h.x, h.y - beat * 8 * S, lean + Math.sin(time * .7) * .03, 1, alpha * (1 - change));
     }
@@ -237,17 +221,31 @@
     }
   }
 
-  // destello del sol que esconde el cambio de pose
-  function drawFlash(h) {
-    const a = window_(p, .43, .52, .55, .66) * (calm ? .4 : .7);
-    if (!a) return;
-    const r = h.size * 1.1;
-    const light = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, r);
-    light.addColorStop(0, `rgba(255,250,232,${a})`);
-    light.addColorStop(.45, `rgba(255,214,120,${a * .85})`);
-    light.addColorStop(1, 'rgba(255,180,80,0)');
-    g.fillStyle = light;
-    g.fillRect(0, 0, W, H);
+  // Atraviesa un banco de nubes: sube desde abajo mientras él cae, lo cubre por
+  // completo, y al salir ya está en picada. Todo atado al scroll.
+  const bank = [];
+  for (let row = -4; row <= 4; row++) {
+    for (let col = -6; col <= 6; col++) {
+      bank.push({
+        x: col * .2 + (rnd() - .5) * .07 + (row % 2) * .05,
+        y: row * .2 + (rnd() - .5) * .07,
+        r: .31 + rnd() * .07,
+        drift: rnd() * 7,
+      });
+    }
+  }
+  function drawCloudBank(h) {
+    if (p < .43 || p > .64) return;
+    const off = (.535 - p) * 20 * H;
+    for (const c of bank) {
+      // los bordes van a distinta velocidad para que la masa se sienta viva
+      const lag = 1 + Math.abs(c.y) * Math.abs(c.x) * .18;
+      const r = c.r * H;
+      const x = h.x + c.x * H + Math.sin(time * .6 + c.drift) * .018 * H;
+      const y = H * .5 + c.y * H + off * lag;
+      if (y < -r || y > H + r) continue;
+      g.drawImage(Art.puff, x - r, y - r, r * 2, r * 2);
+    }
   }
 
   // líneas de vértigo que convergen hacia la figura
@@ -271,7 +269,7 @@
 
   function shed(h, dt) {
     // plumas que se arrancan y suben (él cae más rápido que ellas)
-    const rate = window_(p, .41, .46, .74, .8) * 26 + (p < .04 ? .6 : 0);
+    const rate = window_(p, .41, .46, .74, .8) * 11 + (p < .04 ? .6 : 0);
     if (loose.length < 150 && rnd() < rate * dt) {
       const side = rnd() < .5 ? -1 : 1;
       loose.push({
@@ -285,12 +283,12 @@
       const f = loose[i];
       f.x += (f.vx + Math.sin(time * 2 + f.ph) * 45) * dt;
       f.y += f.vy * dt; f.a += f.spin * dt;
-      Art.drawFeather(g, Art.feathers[f.kind], f.x, f.y, f.a, f.len, f.len * .26);
+      Art.drawFeather(g, Art.feathers[f.kind], f.x, f.y, f.a, f.len, f.len * .34);
       if (f.y < -90 || f.x < -90 || f.x > W + 90 || p < .03 && f.y < H * .2) loose.splice(i, 1);
     }
 
     // cera derretida
-    if (rnd() < window_(p, .36, .43, .54, .6) * 34 * dt) {
+    if (rnd() < window_(p, .36, .43, .5, .54) * 12 * dt) {
       drops.push({ x: h.x + (rnd() - .5) * 190 * h.s, y: h.y - rnd() * 80 * h.s, v: 20 + rnd() * 60, r: 2 + rnd() * 4, life: 1.6 });
     }
     for (let i = drops.length - 1; i >= 0; i--) {
@@ -422,8 +420,8 @@
     drawStorm(dt);
     drawVertigo(h);
     drawHero(h);
-    drawFlash(h);
     shed(h, dt);
+    drawCloudBank(h);
     drawClouds(alt, true);
     drawSea(h, dt);
     drawFinish();

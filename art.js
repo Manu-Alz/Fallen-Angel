@@ -62,6 +62,24 @@ const Art = (() => {
     return c;
   }
 
+  // Volumen de nube denso: centro opaco, borde suave y trazos de grabado.
+  function puff() {
+    const [c, g] = canvas(256, 256);
+    const body = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    body.addColorStop(0, '#f3e9d6'); body.addColorStop(.62, '#f3e9d6'); body.addColorStop(1, 'rgba(243,233,214,0)');
+    g.fillStyle = body; g.fillRect(0, 0, 256, 256);
+    g.globalCompositeOperation = 'source-atop';
+    const shade = g.createLinearGradient(0, 60, 0, 240);
+    shade.addColorStop(0, 'rgba(255,253,246,.7)'); shade.addColorStop(.5, 'rgba(255,253,246,0)'); shade.addColorStop(1, 'rgba(150,112,76,.38)');
+    g.fillStyle = shade; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = '#6a5644'; g.lineWidth = 1;
+    for (let k = 0; k < 7; k++) {
+      g.globalAlpha = .05 + k * .025;
+      g.beginPath(); g.arc(128, 70, 62 + k * 11, Math.PI * .28, Math.PI * .72); g.stroke();
+    }
+    return c;
+  }
+
   function grain() {
     const [c, g] = canvas(256, 256);
     const img = g.createImageData(256, 256);
@@ -117,5 +135,5 @@ const Art = (() => {
     return c;
   }
 
-  return { feathers, clouds, grain: grain(), drawFeather, removeBackground, rnd };
+  return { feathers, clouds, grain: grain(), puff: puff(), drawFeather, removeBackground, rnd };
 })();
