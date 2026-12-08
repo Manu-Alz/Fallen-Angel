@@ -10,27 +10,51 @@ const Art = (() => {
     return [c, c.getContext('2d')];
   }
 
-  // Pluma horizontal: base en (0, mitad), punta a la derecha.
+  // Pluma horizontal: cañón en (0, mitad), punta a la derecha. Barbas sueltas,
+  // vexilo asimétrico y un par de cortes: sin contorno cerrado, para que no parezca hoja.
   function feather(tone, dark) {
-    const [c, g] = canvas(256, 64);
-    const shape = new Path2D();
-    shape.moveTo(4, 32);
-    shape.bezierCurveTo(60, 6, 190, 4, 252, 30);
-    shape.bezierCurveTo(200, 56, 80, 56, 4, 32);
-    const fill = g.createLinearGradient(0, 0, 256, 0);
-    fill.addColorStop(0, dark); fill.addColorStop(.75, tone); fill.addColorStop(1, dark);
-    g.fillStyle = fill; g.fill(shape);
-    g.save(); g.clip(shape);
-    g.strokeStyle = INK; g.lineWidth = .8;
-    for (let x = -20; x < 260; x += 5) {
-      g.globalAlpha = .18 + rnd() * .35;
-      g.beginPath(); g.moveTo(x, 32); g.quadraticCurveTo(x + 18, 20, x + 34 + rnd() * 8, 2); g.stroke();
-      g.beginPath(); g.moveTo(x, 32); g.quadraticCurveTo(x + 18, 44, x + 34 + rnd() * 8, 62); g.stroke();
+    const [c, g] = canvas(320, 120);
+    const spine = t => [8 + t * 296, 66 - Math.sin(t * Math.PI) * 10 - t * t * 8];
+    for (const side of [-1, 1]) {
+      const width = side < 0 ? 30 : 44;
+      for (let i = 0; i < 150; i++) {
+        const t = .13 + (i / 150) * .85;
+        if (Math.abs(t - (side < 0 ? .62 : .44)) < .012) continue;   // cortes
+        const [x, y] = spine(t);
+        const w = width * Math.pow(Math.sin(Math.min(1, (t - .1) / .9) * Math.PI), .6) * (.88 + rnd() * .2);
+        const ex = x + 20 + w * .7, ey = y + side * w;
+        g.strokeStyle = rnd() < .5 ? tone : dark;
+        g.globalAlpha = .45 + rnd() * .5;
+        g.lineWidth = 1.1 + rnd() * 1.4;
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 14, y + side * w * .75, ex, ey); g.stroke();
+      }
+      // plumón en la base
+      for (let i = 0; i < 40; i++) {
+        const [x, y] = spine(.08 + rnd() * .14);
+        g.strokeStyle = tone; g.globalAlpha = .18 + rnd() * .25; g.lineWidth = .8;
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - 4 + rnd() * 20, y + side * rnd() * 26, x + rnd() * 30 - 6, y + side * (8 + rnd() * 34)); g.stroke();
+      }
     }
-    g.restore();
-    g.globalAlpha = .85; g.strokeStyle = INK; g.lineWidth = 1.6; g.stroke(shape);
-    g.beginPath(); g.moveTo(4, 32); g.quadraticCurveTo(120, 28, 240, 30); g.stroke();
+    g.globalAlpha = 1; g.lineCap = 'round';
+    g.strokeStyle = '#fffaf0';
+    for (let i = 0; i < 24; i++) {
+      g.lineWidth = 4.2 - i * .15;
+      g.beginPath(); g.moveTo(...spine(i / 24)); g.lineTo(...spine((i + 1) / 24)); g.stroke();
+    }
     return c;
+  }
+
+  const feathers = {
+    white: feather('#f6f1e7', '#bdb4a6'),
+    grey: feather('#d8d0c2', '#8b8278'),
+    dark: feather('#a39a8d', '#4c453e'),
+  };
+
+  function drawFeather(g, sprite, x, y, angle, len, wid = len * .36) {
+    g.save();
+    g.translate(x, y); g.rotate(angle);
+    g.drawImage(sprite, 0, -wid / 2, len, wid);
+    g.restore();
   }
 
   // mancha suave, para humo y resplandores
@@ -56,17 +80,6 @@ const Art = (() => {
     return c;
   }
 
-  const feathers = {
-    white: feather('#f1ede4', '#a9a298'),
-    grey: feather('#cbc5ba', '#6c655d'),
-    dark: feather('#8b847a', '#35302b'),
-  };
-  function drawFeather(g, sprite, x, y, angle, len, wid = len * .24) {
-    g.save();
-    g.translate(x, y); g.rotate(angle);
-    g.drawImage(sprite, 0, -wid / 2, len, wid);
-    g.restore();
-  }
 
   /* Quita el fondo blanco conectado a los bordes, sin tocar los blancos interiores. */
   function removeBackground(img) {

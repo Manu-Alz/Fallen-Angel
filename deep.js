@@ -1,4 +1,4 @@
-/* Los actos del fondo: Atlántida, Poseidón, el abismo que se invierte y Roma.
+/* Los actos del fondo: el abismo que se invierte y Roma.
    Todo depende de d (0..1), el avance desde que el mar se lo traga. */
 const Deep = (() => {
   const clamp = v => Math.min(1, Math.max(0, v));
@@ -74,45 +74,10 @@ const Deep = (() => {
     }
   }
 
-  let W = 0, H = 0, atlantis = [], rome = [];
+  let W = 0, H = 0, rome = [];
 
   function build(w, h) {
     W = w; H = h; seed = 91;
-    const tall = H * 1.5;
-
-    // Atlántida: tres planos, de lejos (azul tenue) a cerca (casi negro)
-    atlantis = [
-      { z: .45, body: ['#12333f', '#1c4a56', '#0e2a35'], line: 'rgba(110,190,190,.25)' },
-      { z: .72, body: ['#0d252f', '#1a3d47', '#08181f'], line: 'rgba(120,200,196,.3)' },
-      { z: 1.0, body: ['#050f14', '#0f252c', '#02080b'], line: 'rgba(130,210,200,.28)' },
-    ].map((l, i) => {
-      const [c, g] = sheet(W, tall);
-      const base = tall * (.62 + i * .12), u = Math.min(W, H * 1.2);
-      if (i === 0) {
-        for (let k = 0; k < 9; k++) dome(g, W * (k + rnd()) / 9, base, u * (.035 + rnd() * .05), l.body, l.line);
-        for (let k = 0; k < 14; k++) column(g, W * rnd(), base, u * .016, u * (.12 + rnd() * .2), l.body, l.line, rnd() < .3);
-        temple(g, W * .5, base, u * .46, u * .22, l.body, l.line, false);
-      } else if (i === 1) {
-        temple(g, W * .14, base, u * .34, u * .22, l.body, l.line, true);
-        temple(g, W * .88, base, u * .4, u * .26, l.body, l.line, false);
-        dome(g, W * .42, base + u * .03, u * .07, l.body, l.line);
-      } else {
-        for (const [px, hh, b] of [[.04, .52, false], [.15, .3, true], [.9, .6, false], [.99, .34, true]]) {
-          column(g, W * px, base, u * .075, u * hh, l.body, l.line, b);
-        }
-      }
-      g.fillStyle = l.body[2];
-      g.beginPath(); g.moveTo(0, tall);
-      for (let x = 0; x <= W + 30; x += 30) g.lineTo(x, base + u * .03 + Math.sin(x * .01 + i * 2) * u * .02 + rnd() * 6);
-      g.lineTo(W, tall); g.fill();
-      // luces vivas en la ciudad
-      if (i < 2) for (let k = 0; k < 70; k++) {
-        g.fillStyle = `rgba(130,255,225,${.15 + rnd() * .5})`;
-        g.fillRect(rnd() * W, base - rnd() * u * .1, 1.5 + rnd() * 2, 2 + rnd() * 4);
-      }
-      return { img: c, z: l.z };
-    });
-
     // Roma: acueducto lejano, Coliseo, foro con cipreses
     const u = Math.min(W, H);
     const make = draw => { const [c, g] = sheet(W, H); draw(g); return c; };
@@ -169,7 +134,6 @@ const Deep = (() => {
     rome = [{ img: far, z: .3 }, { img: mid, z: .6 }, { img: near, z: 1 }];
   }
 
-  const fish = Array.from({ length: 90 }, () => ({ x: rnd(), y: rnd(), v: .02 + rnd() * .05, s: 3 + rnd() * 8, school: rnd() < .5 ? 0 : 1 }));
   const motes = Array.from({ length: 110 }, () => ({ x: rnd(), y: rnd(), r: .5 + rnd() * 1.8, v: .2 + rnd() }));
   const spurts = Array.from({ length: 260 }, () => ({ t: rnd(), a: rnd(), j: rnd() }));
   let figure = null;   // lienzo para teñir a Ícaro
@@ -209,33 +173,12 @@ const Deep = (() => {
     }
     g.restore();
 
-    // la ciudad sube hacia la cámara a medida que bajamos
-    const down = ramp(d, 0, .4), loom = ramp(d, .34, .5);
-    atlantis.forEach(({ img, z }) => g.drawImage(img, 0, lerp(H * 1.0 * z + H * .12, -H * .3, down), W, H * 1.5));
-
-    // cardúmenes
-    for (const f of fish) {
-      const dir = f.school ? -1 : 1;
-      const x = ((((f.x + time * f.v * dir) % 1) + 1) % 1) * (W + 60) - 30;
-      const y = H * (.18 + f.school * .3 + f.y * .22) + Math.sin(time * 2 + f.x * 20) * 8;
-      g.fillStyle = `rgba(150,215,220,${.2 + f.s * .035})`;
-      g.beginPath();
-      g.ellipse(x, y, f.s, f.s * .32, 0, 0, 7);
-      g.moveTo(x - dir * f.s * .8, y);
-      g.lineTo(x - dir * f.s * 1.7, y - f.s * .45); g.lineTo(x - dir * f.s * 1.7, y + f.s * .45);
-      g.fill();
-    }
-
-    if (loom) poseidon(g, d, time, loom);
-
-    // Ícaro se hunde entre las ruinas; al final cae hacia la luz del abismo
+    // Ícaro sigue hundiéndose, hacia la luz del fondo
     const art = sinking(time);
     if (art) {
-      const size = Math.min(H, W * 1.5) * lerp(.4, .26, ramp(d, .3, .55)) * (1 - ramp(d, .57, .66) * .75);
-      const y = lerp(lerp(H * .3, H * .58, ramp(d, 0, .55)), H * .5, ramp(d, .56, .64));
-      // frente a Poseidón se aparta a un lado, y vuelve al centro para caer en la luz
-      const aside = ramp(d, .36, .46) * (1 - ramp(d, .55, .63));
-      tinted(g, art, lerp(W / 2, W * .76, aside) + Math.sin(time * .5) * 14, lerp(y, H * .3, aside), size, .3 + Math.sin(time * .4) * .12 + ramp(d, .55, .66) * 3, 'rgba(12,52,66,.42)', 1);
+      const size = Math.min(H, W * 1.5) * .42 * (1 - ramp(d, .1, .34) * .72);
+      const y = lerp(H * .42, H * .5, ramp(d, 0, .25));
+      tinted(g, art, W / 2 + Math.sin(time * .5) * 14, y, size, .3 + Math.sin(time * .4) * .12 + ramp(d, .08, .34) * 3, 'rgba(12,52,66,.42)', 1);
     }
 
     g.strokeStyle = 'rgba(190,232,235,.4)'; g.lineWidth = 1;
@@ -243,60 +186,6 @@ const Deep = (() => {
       const y = (((m.y - time * m.v * .025) % 1) + 1) % 1;
       g.beginPath(); g.arc(m.x * W + Math.sin(time + m.v * 9) * 6, y * H, m.r, 0, 7); g.stroke();
     }
-  }
-
-  // el grabado de Poseidón, teñido de mar y con la base perdida en la oscuridad
-  let king = null;
-  const engraving = new Image();
-  engraving.onload = () => {
-    const [c, k] = sheet(engraving.width, engraving.height);
-    k.drawImage(engraving, 0, 0);
-    k.globalCompositeOperation = 'source-atop';
-    const tint = k.createLinearGradient(0, 0, 0, c.height);
-    tint.addColorStop(0, 'rgba(112,220,205,.34)'); tint.addColorStop(.6, 'rgba(26,104,116,.55)'); tint.addColorStop(1, 'rgba(5,30,42,.9)');
-    k.fillStyle = tint; k.fillRect(0, 0, c.width, c.height);
-    k.globalCompositeOperation = 'destination-out';
-    const fade = k.createLinearGradient(0, c.height * .72, 0, c.height);
-    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, '#000');
-    k.fillStyle = fade; k.fillRect(0, c.height * .72, c.width, c.height * .28);
-    king = c;
-  };
-  engraving.src = 'assets/poseidon.png';
-
-  // Poseidón se alza desde el fondo en su carro
-  function poseidon(g, d, time, a) {
-    const u = Math.min(W, H);
-    const dark = g.createRadialGradient(W / 2, H * .4, 0, W / 2, H * .4, u);
-    dark.addColorStop(0, `rgba(0,10,16,${.82 * a})`); dark.addColorStop(1, `rgba(0,10,16,${.3 * a})`);
-    g.fillStyle = dark; g.fillRect(0, 0, W, H);
-    if (!king) return;
-
-    const rise = ramp(d, .34, .47);
-    const w = Math.min(W * .96, H * .78 * king.width / king.height), h = w * king.height / king.width;
-    const x = (W - w) / 2 - w * .03 + Math.sin(time * .45) * 6;
-    const y = lerp(H * 1.05, H * .09, rise) + Math.sin(time * .8) * 7;
-
-    g.save();
-    g.globalAlpha = a;
-    g.shadowColor = 'rgba(80,230,210,.75)'; g.shadowBlur = 38;
-    g.drawImage(king, x, y, w, h);
-
-    // la mirada y las puntas del tridente se encienden
-    g.shadowBlur = 0;
-    g.globalCompositeOperation = 'lighter';
-    const open = ramp(d, .43, .48) * a;
-    const light = (px, py, r, color) => {
-      const cx = x + w * px / king.width, cy = y + h * py / king.height, rad = w * r;
-      const glow = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
-      glow.addColorStop(0, `rgba(${color},1)`); glow.addColorStop(1, `rgba(${color},0)`);
-      g.fillStyle = glow; g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
-    };
-    g.globalAlpha = open * (.85 + Math.sin(time * 3) * .15);
-    light(178, 127, .022, '150,255,235');
-    light(204, 127, .022, '150,255,235');
-    g.globalAlpha = open * (.75 + Math.sin(time * 5) * .25);
-    light(45, 38, .13, '255,205,110');
-    g.restore();
   }
 
   /* ---------- Roma ---------- */
@@ -314,7 +203,7 @@ const Deep = (() => {
     glow.addColorStop(0, 'rgba(255,248,215,1)'); glow.addColorStop(.12, 'rgba(255,220,150,.85)'); glow.addColorStop(1, 'rgba(255,180,100,0)');
     g.fillStyle = glow; g.fillRect(0, 0, W, H);
 
-    const pan = ramp(d, .72, .96);
+    const pan = ramp(d, .35, .85);
     rome.forEach(({ img, z }) => g.drawImage(img, 0, (1 - pan) * H * .16 * z, W, H));
 
     fountain(g, d, time, (1 - pan) * H * .16);
@@ -343,7 +232,7 @@ const Deep = (() => {
     stone(y - u * .12, u * .16, u * .12);          // pedestal
 
     // al final, las alas de piedra vuelven a moverse
-    const alive = ramp(d, .93, .98);
+    const alive = ramp(d, .86, .95);
     const beat = Math.sin(time * 1.9) * alive;
     const art = Hero.frame('ascenso', { time, angle: [0, 0, 0], squash: [0, 0, 0], turn: beat * .15, lag: beat * .05, fold: 0, wind: 0, melt: 0 });
     if (art) tinted(g, art, x, y - u * .12 - size * .48 - alive * 14, size, 0, `rgba(240,196,150,${.32 - alive * .18})`, 1);
@@ -380,7 +269,7 @@ const Deep = (() => {
   function draw(g, { width, height, d, time, calm }) {
     if (d <= 0) return;
     if (width !== W || height !== H) build(width, height);
-    const turn = ramp(d, .62, .74);
+    const turn = ramp(d, .2, .4);
     const reach = Math.hypot(W, H) / Math.min(W, H);
     const spin = (angle, scene) => {
       g.save();
@@ -396,15 +285,15 @@ const Deep = (() => {
     };
 
     g.save();
-    g.globalAlpha = ramp(d, 0, .07);
+    g.globalAlpha = ramp(d, 0, .1);
     if (turn < .5) spin(turn * Math.PI, abyss);
     else spin((turn - 1) * Math.PI, romeScene);
     g.restore();
 
     // la luz del fondo: crece, lo inunda todo en mitad del giro y se retira
-    const light = ramp(d, .54, .68) * (1 - ramp(d, .68, .8));
+    const light = ramp(d, .08, .3) * (1 - ramp(d, .31, .52));
     if (light > 0) {
-      const r = lerp(Math.min(W, H) * .08, Math.hypot(W, H), ramp(d, .6, .68));
+      const r = lerp(Math.min(W, H) * .08, Math.hypot(W, H), ramp(d, .19, .3));
       const grad = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, r);
       grad.addColorStop(0, `rgba(255,252,235,${light})`);
       grad.addColorStop(.45, `rgba(255,222,160,${light * .92})`);

@@ -74,7 +74,7 @@
 
   /* u es el avance total del scroll. p es la "película" de la caída, que se detiene
      mientras ocurre el rescate (r) y en el fondo del mar cede el paso a los actos d. */
-  const END = 1.77, HOLD = .69, HOLD_LEN = .16, DEEP = 1.09;
+  const END = 1.49, HOLD = .69, HOLD_LEN = .16, DEEP = 1.09;
   let u = 0, p = 0, r = 0, d = 0;
   let last = performance.now(), time = 0, bolt = null;
   const target = () => clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)) * END;
@@ -108,18 +108,6 @@
     g.save();
     g.globalAlpha = a;
     if (img) g.drawImage(img, 0, 0, W, H);
-    // rayos de grabado, finos, sobre el resplandor
-    g.translate(x, y);
-    g.rotate(time * .025 + p * 1.5);
-    g.strokeStyle = 'rgba(140,86,18,.5)';
-    for (let i = 0; i < 120; i++) {
-      const ang = (i / 120) * Math.PI * 2, long = i % 2 ? 1.8 : i % 4 ? 2.4 : 3.6;
-      g.lineWidth = i % 4 ? .6 : 1.2;
-      g.beginPath();
-      g.moveTo(Math.cos(ang) * rad * 1.32, Math.sin(ang) * rad * 1.32);
-      g.lineTo(Math.cos(ang) * rad * long * (1 + Math.sin(time * 2 + i) * .05), Math.sin(ang) * rad * long * (1 + Math.sin(time * 2 + i) * .05));
-      g.stroke();
-    }
     g.restore();
   }
 
@@ -136,6 +124,20 @@
       const rad = Math.min(W, H) * size;
       g.globalAlpha = a * alpha;
       g.drawImage(Art.fire, lerp(x, cx, k) - rad, lerp(y, cy, k) - rad, rad * 2, rad * 2);
+    }
+    // haces que pasan por delante de él
+    g.globalAlpha = a;
+    const sweep = calm ? 0 : time * .06;
+    for (let i = 0; i < 7; i++) {
+      const ang = Math.PI * (.22 + i * .095) + Math.sin(sweep * 3 + i * 2.1) * .05;
+      const len = Math.hypot(W, H), half = .014 + (i % 3) * .008;
+      const beam = g.createRadialGradient(x, y, 0, x, y, len * .8);
+      beam.addColorStop(0, 'rgba(255,225,150,.2)'); beam.addColorStop(1, 'rgba(255,190,100,0)');
+      g.fillStyle = beam;
+      g.beginPath(); g.moveTo(x, y);
+      g.lineTo(x + Math.cos(ang - half) * len, y + Math.sin(ang - half) * len);
+      g.lineTo(x + Math.cos(ang + half) * len, y + Math.sin(ang + half) * len);
+      g.fill();
     }
     // el calor lo baña todo
     g.globalAlpha = a * (.1 + Math.sin(time * 3) * .02);
@@ -206,11 +208,27 @@
     const slip = window_(r, .6, .76, .82, 1);
     return {
       x: x * W + Math.sin(time * .9) * 10 * S + Math.sin(time * 31) * shake,
-      y: lerp(y, .7, held) * H + slip * H * .17 + Math.sin(time * 1.4) * 9 * S + Math.cos(time * 27) * shake,
+      y: lerp(y, .75, held) * H + slip * H * .17 + Math.sin(time * 1.4) * 9 * S + Math.cos(time * 27) * shake,
       rot: rot + Math.sin(time * .7) * .05,
       s: scale * S * (1 - held * .18),
       size: scale * Math.min(H * .82, W * 1.3) * (1 - held * .18),   // alto de la figura en píxeles
     };
+  }
+
+  // tiñe un cuadro con un degradado vertical, respetando su silueta
+  const grades = {};
+  function grade(name, img, stops, mode = 'source-atop') {
+    const c = grades[name] || (grades[name] = document.createElement('canvas'));
+    if (c.width !== img.width || c.height !== img.height) { c.width = img.width; c.height = img.height; }
+    const k = c.getContext('2d');
+    k.globalCompositeOperation = 'copy';
+    k.drawImage(img, 0, 0);
+    k.globalCompositeOperation = mode;
+    const fill = k.createLinearGradient(0, 0, 0, c.height);
+    stops.forEach(([at, color]) => fill.addColorStop(at, color));
+    k.fillStyle = fill;
+    k.fillRect(0, 0, c.width, c.height);
+    return c;
   }
 
   function drawHero(g, h) {
@@ -244,6 +262,8 @@
       });
       const [lean] = key([[0, 0], [.2, -.07], [.4, .05], [.48, .2], [.545, .85]], p);
       // sube con cada golpe de alas
+      const sunlit = ramp(p, .16, .38);
+      if (art && sunlit) art[0] = grade('ascenso', art[0], [[0, `rgba(255,196,80,${.5 * sunlit})`], [.45, `rgba(255,150,70,${.16 * sunlit})`], [1, `rgba(150,70,60,${.3 * sunlit})`]]);
       if (art) place(art, h.x, h.y - beat * 8 * S, lean + Math.sin(time * .7) * .03, 1, alpha * (1 - change));
     }
 
@@ -332,50 +352,110 @@
     g.restore();
   }
 
-  // El ángel baja a buscarlo: se acerca, casi lo toca, y lo pierde.
-  function drawAngel(h) {
-    if (r <= 0 || r >= 1) return;
-    const beat = calm ? 0 : Math.sin(time * 3.1);
-    const art = Hero.frame('angel', { time, angle: [beat * .2, beat * .13, 0], squash: [0, 0, 0], wind: calm ? 0 : .6, melt: 0 });
+  // El ángel baja a buscarlo: un rayo de luz abre la tormenta, se acerca en cámara
+  // lenta, casi lo toca, y lo pierde.
+  function touchPoint(h) {
+    return [h.x - h.size * .01, h.y - h.size * .1];
+  }
+  const down_ = [];   // plumas que el ángel pierde al intentarlo
+
+  function drawHeaven(h) {
+    const a = window_(r, 0, .2, .72, .95);
+    if (!a) return;
+    const [hx, hy] = touchPoint(h);
+    // el resto se oscurece para que la luz mande
+    g.fillStyle = `rgba(12,10,20,${.4 * a})`;
+    g.fillRect(-W, -H, W * 3, H * 3);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const top = -H * .3, from = hx + W * .2;
+    for (let i = 0; i < 5; i++) {
+      const wide = Math.min(W, H) * (.05 + i * .055);
+      const beam = g.createLinearGradient(0, top, 0, hy + H * .15);
+      beam.addColorStop(0, `rgba(255,214,150,${.15 * a})`); beam.addColorStop(1, 'rgba(255,170,90,0)');
+      g.fillStyle = beam;
+      const sway = Math.sin(time * .9 + i) * 12;
+      g.beginPath();
+      g.moveTo(from - wide * .25, top); g.lineTo(from + wide * .25, top);
+      g.lineTo(hx + wide + sway, hy + H * .2); g.lineTo(hx - wide + sway, hy + H * .2);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  function drawAngel(h, dt) {
+    if (r <= 0 || r >= 1) { down_.length = 0; return; }
+    const lost = ramp(r, .62, 1);
+    const beat = calm ? 0 : Math.sin(time * 3.4);
+    const art = Hero.frame('angel', { time, angle: [beat * .24, beat * .16, 0], squash: [0, 0, 0], wind: calm ? 0 : .6, melt: 0 });
     if (!art) return;
-    const [img, rw, rh] = art;
+    const [raw, rw, rh] = art;
     const size = Math.min(H * .56, W * .95);
-    const reach = ramp(r, 0, .5), lost = ramp(r, .62, 1);
-    // la punta de sus dedos busca el pie de Ícaro
-    const handX = h.x - h.size * .01, handY = h.y - h.size * .1;
-    const gap = (1 - reach) * H * .9 + H * .012 + Math.sin(time * 2.4) * 3;
-    const x = handX - size * .027 + (1 - reach) * W * .22;
-    const y = handY - size * .47 - gap - lost * H * .55;
-    const alpha = ramp(r, 0, .12) * (1 - ramp(r, .82, 1));
+    const reach = ramp(r, 0, .44);
+    const [handX, handY] = touchPoint(h);
+    const gap = (1 - reach) * H * .45 + H * .012 + Math.sin(time * 2.4) * 3;
+    const alpha = ramp(r, 0, .12) * (1 - ramp(r, .84, 1));
     const k = 1 - lost * .35;
+    const turn = (1 - reach) * -.35 + lost * .16;
+    // se coloca de modo que la punta de los dedos quede donde se busca
+    const ox = -size * .027 * k, oy = -size * .47 * k;
+    const x = handX + (1 - reach) * W * .24 + ox * Math.cos(turn) - oy * Math.sin(turn);
+    const y = handY - gap - lost * H * .55 + ox * Math.sin(turn) + oy * Math.cos(turn);
+
+    // color de la escena: sombra de tormenta arriba, fuego desde abajo
+    const lit = grade('angel', raw, [
+      [0, 'rgb(150,126,150)'], [.45, 'rgb(214,182,164)'], [.75, 'rgb(255,196,140)'], [1, 'rgb(255,160,92)'],
+    ], 'multiply');
+    const img = grade('angelCut', raw, [[0, '#000'], [1, '#000']], 'copy');
+    const ic = img.getContext('2d');
+    ic.globalCompositeOperation = 'copy'; ic.drawImage(lit, 0, 0);
+    ic.globalCompositeOperation = 'destination-in'; ic.drawImage(raw, 0, 0);
 
     g.save();
     g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = alpha * .42;
-    g.drawImage(Art.fire, x - size * .7, y - size * .7, size * 1.4, size * 1.4);
-    g.globalAlpha = alpha * .22;
-    g.drawImage(Art.foam, x - size * .6, y - size * .6, size * 1.2, size * 1.2);
-    // el instante en que casi se tocan
-    const spark = window_(r, .44, .54, .6, .66);
-    if (spark) {
-      const sr = size * (.07 + Math.sin(time * 9) * .008);
-      g.globalAlpha = spark;
-      g.drawImage(Art.foam, handX - sr, handY - gap / 2 - sr, sr * 2, sr * 2);
-      g.strokeStyle = 'rgba(255,236,190,.8)'; g.lineWidth = 1.2;
-      g.beginPath();
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2 + time * .4, len = sr * (i % 2 ? 1.4 : 2.6) * spark;
-        g.moveTo(handX, handY - gap / 2);
-        g.lineTo(handX + Math.cos(a) * len, handY - gap / 2 + Math.sin(a) * len);
-      }
-      g.stroke();
-    }
+    g.globalAlpha = alpha * .3;
+    g.drawImage(Art.fire, x - size * .75, y - size * .75, size * 1.5, size * 1.5);
     g.restore();
 
     g.save();
+    g.translate(x, y); g.rotate(turn);
     g.globalAlpha = alpha;
-    g.drawImage(img, x - rw * size * k / 2, y - rh * size * k / 2, rw * size * k, rh * size * k);
+    g.shadowColor = 'rgba(255,190,110,.85)'; g.shadowBlur = 26;
+    g.drawImage(img, -rw * size * k / 2, -rh * size * k / 2, rw * size * k, rh * size * k);
     g.restore();
+
+    // el instante en que casi se tocan
+    const spark = window_(r, .43, .53, .61, .68);
+    if (spark) {
+      const sy = handY - gap / 2, sr = size * (.09 + Math.sin(time * 9) * .01);
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = spark;
+      g.drawImage(Art.foam, handX - sr, sy - sr, sr * 2, sr * 2);
+      g.drawImage(Art.fire, handX - sr * 2.4, sy - sr * 2.4, sr * 4.8, sr * 4.8);
+      g.drawImage(Art.foam, handX - sr * 4.5, sy - sr * .12, sr * 9, sr * .24);   // destello horizontal
+      g.restore();
+    }
+
+    // al soltarse, el ángel deja plumas
+    if (!calm && r > .56 && r < .85 && down_.length < 40 && rnd() < 22 * dt) {
+      down_.push({ x: x + (rnd() - .6) * size * .5, y: y - rnd() * size * .15, vx: (rnd() - .5) * 90, vy: 20 + rnd() * 90, a: rnd() * 7, spin: (rnd() - .5) * 2.4, len: size * (.05 + rnd() * .09) });
+    }
+    g.globalAlpha = alpha;
+    for (const f of down_) {
+      f.x += (f.vx + Math.sin(time * 2 + f.a) * 30) * dt; f.y += f.vy * dt; f.a += f.spin * dt;
+      Art.drawFeather(g, Art.feathers.white, f.x, f.y, f.a, f.len);
+    }
+    g.globalAlpha = 1;
+  }
+
+  // franjas de cine durante el rescate
+  function drawBars() {
+    const a = window_(r, .04, .22, .82, .98);
+    if (!a) return;
+    g.fillStyle = '#050308';
+    g.fillRect(0, 0, W, H * .065 * a);
+    g.fillRect(0, H * (1 - .065 * a), W, H * .065 * a + 1);
   }
 
   // líneas de vértigo que convergen hacia la figura
@@ -399,7 +479,7 @@
 
   function shed(h, dt) {
     // plumas que se arrancan y suben (él cae más rápido que ellas)
-    const rate = window_(p, .41, .46, .74, .8) * 11 + (p < .04 ? .6 : 0);
+    const rate = window_(p, .41, .46, .74, .8) * (r > 0 && r < 1 ? 3 : 9) + (p < .04 ? .6 : 0);
     if (loose.length < 150 && rnd() < rate * dt) {
       const side = rnd() < .5 ? -1 : 1;
       loose.push({
@@ -619,24 +699,34 @@
   }
 
   function frame(now) {
-    const dt = Math.min(.05, (now - last) / 1000);
-    last = now; time += dt;
-    u += (target() - u) * (1 - Math.exp(-dt * 5));
+    const real = Math.min(.05, (now - last) / 1000);
+    last = now;
+    const dt = real * (1 - .82 * window_(r, .3, .48, .62, .72));
+    time += dt;
+    u += (target() - u) * (1 - Math.exp(-real * 5));
     p = u < HOLD ? u : u < HOLD + HOLD_LEN ? HOLD : Math.min(.93, u - HOLD_LEN);
     r = clamp((u - HOLD) / HOLD_LEN);
     d = clamp((u - DEEP) / (END - DEEP));
 
     const [alt] = key(ALT, p);
     const h = hero();
+    // la cámara se acerca a las manos
+    const zoom = calm ? 1 : 1 + .17 * window_(r, .28, .52, .62, .8);
+    const [fx, fy] = touchPoint(h);
+    g.save();
+    g.translate(fx, fy); g.scale(zoom, zoom); g.translate(-fx, -fy);
     drawSky(alt);
     drawSun();
     drawStorm(dt);
     drawVertigo(h);
+    drawHeaven(h);
     drawBlaze(h, dt);
     const wet = p >= .74;
     if (!wet) drawHero(g, h);
     drawEmbers(h, dt);
-    drawAngel(h);
+    drawAngel(h, dt);
+    g.restore();
+    drawBars();
     drawFlare();
     shed(h, dt);
     drawCloudBank();

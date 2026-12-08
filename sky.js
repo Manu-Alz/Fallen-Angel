@@ -49,31 +49,39 @@ const Sky = (() => {
       return vec4(mix(shade, light, lit), d);
     }
 
-    // el sol: superficie que hierve, corona de llamaradas y haces
+    // el sol: núcleo blanco, borde que se deshace en llamaradas y haces anchos
     vec4 sunDisc(vec2 uv) {
       vec2 q = (uv - star.xy) * vec2(res.x / res.y, 1.0);
       float r = length(q) / star.z;
       vec2 dir = q / max(length(q), 1e-4);
-      float flame = fbm(dir * 3.2 + vec2(r * 1.6 - time * .22, time * .07));
-      float fine = fbm(dir * 11.0 + vec2(time * .09, r * 3.0 - time * .45));
-      float corona = exp(-(r - 1.0) * (3.4 - flame * 2.6)) * step(.97, r);
-      float rays = pow(fbm(dir * 7.0 + time * .035), 3.0) * 3.2 * exp(-(r - 1.0) * .55) * step(1.0, r);
-      float halo = exp(-max(r - 1.0, 0.0) * 1.25);
+      float spin = time * .018;
+      vec2 turned = mat2(cos(spin), sin(spin), -sin(spin), cos(spin)) * dir;
 
-      vec3 col = mix(vec3(.96, .45, .12), vec3(1.0, .8, .36), halo);
-      float a = clamp(halo * .55 + rays * .5 + corona * (.55 + fine), 0.0, 1.0);
-      col = mix(col, vec3(1.0, .9, .6), clamp(corona * fine * 1.6, 0.0, 1.0));
+      // haces: anchos y finos, que respiran a distinto ritmo
+      float wide = smoothstep(.42, .8, fbm(turned * 4.0 + vec2(time * .05, 0.0)));
+      float thin = smoothstep(.5, .82, fbm(turned * 14.0 - vec2(0.0, time * .09)));
+      float rays = (wide * .75 + thin * .55) * exp(-max(r - 1.0, 0.0) * .42) * smoothstep(.9, 1.5, r);
 
-      // disco: granulación, manchas más oscuras y borde incandescente
-      float disc = 1.0 - smoothstep(.97, 1.02, r);
+      // llamaradas pegadas al borde
       vec2 s = q / star.z;
-      float boil = fbm(s * 4.5 + vec2(fbm(s * 3.0 + time * .12), fbm(s * 3.0 - time * .1)) * 1.8);
-      float grain = fbm(s * 17.0 + time * .25);
-      vec3 face = mix(vec3(1.0, .62, .13), vec3(1.0, .87, .4), smoothstep(.22, .82, boil));
-      face = mix(face, vec3(1.0, .97, .8), smoothstep(.55, .8, grain) * .6 + (1.0 - smoothstep(0.0, .95, r)) * .85);
-      face += vec3(.25, .12, 0.0) * smoothstep(.75, 1.0, r);
+      float lick = fbm(dir * 5.0 + vec2(r * 2.4 - time * .35, time * .1));
+      float edge = r + (lick - .5) * .34;
+      float flames = exp(-max(edge - .98, 0.0) * 7.0);
+      float halo = exp(-max(r - .9, 0.0) * 1.7);
+
+      // superficie: apenas granulada, casi blanca en el centro
+      float boil = fbm(s * 3.6 + vec2(fbm(s * 2.5 + time * .1), fbm(s * 2.5 - time * .08)) * 1.7);
+      float grain = fbm(s * 13.0 + time * .2);
+      vec3 face = mix(vec3(1.0, .68, .22), vec3(1.0, .9, .56), smoothstep(.25, .75, boil));
+      face = mix(face, vec3(1.0, .99, .92), (1.0 - smoothstep(.1, .98, r)) * .88);
+      face += (grain - .5) * .14 * smoothstep(.3, .95, r);
+
+      vec3 glow = mix(vec3(1.0, .56, .16), vec3(1.0, .86, .5), halo);
+      vec3 col = mix(glow, vec3(1.0, .95, .74), clamp(rays * .8, 0.0, 1.0));
+      col = mix(col, vec3(1.0, .8, .34), flames);
+      float disc = 1.0 - smoothstep(.86, 1.08, edge);
       col = mix(col, face, disc);
-      a = max(a, disc);
+      float a = clamp(max(max(disc, flames * .95), halo * .72 + rays * .62), 0.0, 1.0);
       return vec4(col * a, a);
     }
 
