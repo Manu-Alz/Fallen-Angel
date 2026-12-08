@@ -11,7 +11,7 @@ createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^[\\/]+/, '');
   try {
     const body = await readFile(join(root, path || 'index.html'));
-    res.writeHead(200, { 'content-type': types[extname(path || '.html')] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+    res.writeHead(200, { 'content-type': types[extname(path || 'index.html')] ?? 'application/octet-stream', 'cache-control': 'no-store' });
     res.end(body);
   } catch {
     res.writeHead(404).end();

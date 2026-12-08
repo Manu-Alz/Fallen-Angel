@@ -33,6 +33,18 @@
     [0.90,   6,  12,  18,   14,  30,  40],
     [1.00,   2,   3,   5,    6,  10,  14],
   ];
+  //            p    luz de nube       sombra de nube    cobertura
+  const CLOUD = [
+    [0.00, 255, 253, 248,  190, 186, 178,  .46],
+    [0.20, 255, 253, 248,  182, 178, 174,  .50],
+    [0.34, 255, 240, 200,  196, 138,  86,  .50],
+    [0.45, 255, 190, 118,  104,  44,  38,  .56],
+    [0.57, 168, 108,  96,   24,  16,  28,  .68],
+    [0.66, 112, 118, 142,    5,   7,  13,  .72],
+    [0.80, 134, 140, 156,   10,  14,  22,  .68],
+    [0.90,  20,  40,  50,    4,  10,  16,  .00],
+    [1.00,   6,  10,  14,    2,   3,   5,  .00],
+  ];
   const ALT = [[0, 0], [.22, 2.2], [.38, 3.6], [.45, 3.8], [.55, 2.6], [.68, -3], [.8, -9], [1, -12]];
 
   let W = 0, H = 0, S = 1;
@@ -47,21 +59,38 @@
   resize();
 
   const many = (n, make) => Array.from({ length: n }, make);
-  const clouds = many(26, (_, i) => ({ x: rnd(), y: rnd(), z: .15 + (i / 26) * 1.15, v: i % 3 }));
   const streaks = many(110, () => ({ x: rnd(), y: rnd(), l: .05 + rnd() * .2, v: .6 + rnd() }));
   const motes = many(90, () => ({ x: rnd(), y: rnd(), r: .6 + rnd() * 2.6, v: .3 + rnd() }));
   const loose = [];   // plumas sueltas
   const drops = [];   // gotas de cera
   const spray = [];   // salpicadura
+  const embers = [];  // chispas
+  const smoke = [];
+  const bubbles = [];
+  const nearRain = many(34, () => ({ x: rnd(), y: rnd(), l: .18 + rnd() * .22, v: 2 + rnd() * 1.4 }));
+  const layer = document.createElement('canvas');   // la figura aparte, para sumergirla
+  const lg = layer.getContext('2d');
+  let impact = -9, impactX = 0;
 
-  let p = 0, last = performance.now(), time = 0, bolt = null, wasUnder = false;
+  let p = 0, last = performance.now(), time = 0, bolt = null;
   const target = () => clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
 
-  function drawSky() {
-    const k = key(SKY, p);
+  function drawSky(alt) {
+    const k = key(SKY, p), c = key(CLOUD, p);
+    const storm = window_(p, .54, .66, .8, .86);
+    const flash = bolt ? [bolt.pts[Math.min(3, bolt.pts.length - 1)][0] / W, .22, clamp(bolt.life / .3) * storm * .9] : [0, 0, 0];
+    const sky = Sky.render({
+      width: W, height: H,
+      top: k.slice(0, 3), bottom: k.slice(3, 6),
+      light: c.slice(0, 3), shade: c.slice(3, 6), cover: c[6],
+      time: calm ? 0 : time, alt, flash,
+      // el horizonte se tuerce mientras él gira
+      roll: calm ? 0 : Math.sin(time * .5) * .09 * storm,
+    });
+    if (sky) { g.drawImage(sky, 0, 0, W, H); return; }
     const grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, `rgb(${k[0] | 0},${k[1] | 0},${k[2] | 0})`);
-    grad.addColorStop(1, `rgb(${k[3] | 0},${k[4] | 0},${k[5] | 0})`);
+    grad.addColorStop(0, `rgb(${k.slice(0, 3).map(Math.round)})`);
+    grad.addColorStop(1, `rgb(${k.slice(3, 6).map(Math.round)})`);
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
   }
 
@@ -93,29 +122,6 @@
     g.restore();
   }
 
-  // Nubes en parallax. front = capa que pasa delante de la figura.
-  function drawClouds(alt, front) {
-    const storm = ramp(p, .52, .64);
-    const gone = 1 - ramp(p, .82, .87);
-    const heat = 1 - window_(p, .28, .36, .46, .54) * .6;
-    for (const c of clouds) {
-      if ((c.z > 1) !== front) continue;
-      const w = (180 + c.z * 520) * Math.max(.7, W / 1300);
-      const range = H + w;
-      const y = ((((c.y * range + alt * H * c.z * .55) % range) + range) % range) - w * .5;
-      const x = (((c.x + time * .004 * c.z) % 1) * (W + w)) - w;
-      // las nubes delanteras se mantienen a los lados para no tapar la figura
-      const fx = front ? (c.x < .5 ? c.x * .5 * W - w * .72 : W - w * .28 - (1 - c.x) * .5 * W) : x;
-      const base = (front ? .85 : .25 + c.z * .65) * gone * heat;
-      for (const [set, a] of [[Art.clouds.light, 1 - storm], [Art.clouds.storm, storm]]) {
-        if (a * base < .01) continue;
-        g.globalAlpha = a * base;
-        g.drawImage(set[c.v], fx, y, w, w * .5);
-      }
-    }
-    g.globalAlpha = 1;
-  }
-
   function drawStorm(dt) {
     const a = window_(p, .52, .64, .8, .86);
     if (!a) return;
@@ -130,8 +136,18 @@
       g.moveTo(x, y); g.lineTo(x - s.l * H * .08, y + s.l * H);
     }
     g.stroke();
+    // gotas cercanas: gruesas, rápidas y desenfocadas
+    g.strokeStyle = `rgba(205,216,238,${.13 * a})`;
+    g.lineWidth = 3.5;
+    g.beginPath();
+    for (const s of nearRain) {
+      s.y -= dt * s.v * (calm ? .2 : 1);
+      if (s.y < -s.l) { s.y = 1.1; s.x = rnd(); }
+      g.moveTo(s.x * W, s.y * H); g.lineTo(s.x * W - s.l * H * .08, (s.y + s.l) * H);
+    }
+    g.stroke();
 
-    if (!calm && !bolt && rnd() < dt * .5 * a) {
+    if (!calm && !bolt && rnd() < dt * .8 * a) {
       let x = W * (rnd() < .5 ? rnd() * .3 : .7 + rnd() * .3), y = 0;
       const pts = [[x, y]];
       while (y < H * .75) { x += (rnd() - .5) * 90; y += 25 + rnd() * 55; pts.push([x, y]); }
@@ -158,9 +174,10 @@
       [0.57, .50, .47, -.45, 1.22],
       [0.63, .51, .50, -.05, 1.18],
       [0.76, .48, .50,  .16, 1.02],
-      [0.85, .50, .54, -.08, 0.85],
-      [0.94, .50, .80,  .45, 0.50],
-      [1.00, .50, 1.15, .60, 0.35],
+      [0.82, .50, .54,  .02, 0.90],
+      [0.87, .50, .56, -.06, 0.76],
+      [0.93, .50, .68,  .28, 0.58],
+      [1.00, .50, .90,  .55, 0.36],
     ], p);
     const shake = calm ? 0 : window_(p, .55, .64, .76, .82) * 7;
     return {
@@ -172,10 +189,10 @@
     };
   }
 
-  function drawHero(h) {
-    const fall = window_(p, .52, .63, .79, .86);
+  function drawHero(g, h) {
+    const fall = window_(p, .52, .63, .77, .83);
     const change = ramp(p, .527, .543);          // ocurre dentro de la nube, no se ve
-    const alpha = 1 - ramp(p, .9, .98);
+    const alpha = 1 - ramp(p, .935, .985);
     const melt = ramp(p, .41, .78) * .8;
 
     const place = (art, x, y, rot, k, a) => {
@@ -223,29 +240,72 @@
 
   // Atraviesa un banco de nubes: sube desde abajo mientras él cae, lo cubre por
   // completo, y al salir ya está en picada. Todo atado al scroll.
-  const bank = [];
-  for (let row = -4; row <= 4; row++) {
-    for (let col = -6; col <= 6; col++) {
-      bank.push({
-        x: col * .2 + (rnd() - .5) * .07 + (row % 2) * .05,
-        y: row * .2 + (rnd() - .5) * .07,
-        r: .31 + rnd() * .07,
-        drift: rnd() * 7,
-      });
-    }
+  function drawCloudBank() {
+    if (p < .42 || p > .65) return;
+    const img = Sky.bank({ width: W, height: H, offset: (.535 - p) * 21, time: calm ? 0 : time });
+    if (img) g.drawImage(img, 0, 0, W, H);
   }
-  function drawCloudBank(h) {
-    if (p < .43 || p > .64) return;
-    const off = (.535 - p) * 20 * H;
-    for (const c of bank) {
-      // los bordes van a distinta velocidad para que la masa se sienta viva
-      const lag = 1 + Math.abs(c.y) * Math.abs(c.x) * .18;
-      const r = c.r * H;
-      const x = h.x + c.x * H + Math.sin(time * .6 + c.drift) * .018 * H;
-      const y = H * .5 + c.y * H + off * lag;
-      if (y < -r || y > H + r) continue;
-      g.drawImage(Art.puff, x - r, y - r, r * 2, r * 2);
+
+  // puntos de las alas que arden, relativos a la figura en caída (en alturas)
+  const BURN = [[-.25, -.43], [-.2, -.33], [-.13, -.22], [-.22, -.28], [.3, -.14], [.24, -.08], [.2, -.2]];
+  function burnPoint(h) {
+    const [x, y] = BURN[rnd() * BURN.length | 0];
+    const c = Math.cos(h.rot), s = Math.sin(h.rot);
+    const jx = x + (rnd() - .5) * .09, jy = y + (rnd() - .5) * .09;
+    return [h.x + (jx * c - jy * s) * h.size, h.y + (jx * s + jy * c) * h.size];
+  }
+
+  // resplandor y humo, detrás de la figura
+  function drawBlaze(h, dt) {
+    const a = window_(p, .545, .62, .765, .82);
+    if (a) {
+      const flick = calm ? 1 : .85 + Math.sin(time * 13) * .08 + Math.sin(time * 29) * .07;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = .5 * a * flick;
+      const r = h.size * .8;
+      g.drawImage(Art.fire, h.x - r, h.y - h.size * .22 - r, r * 2, r * 2);
+      g.restore();
     }
+    if (!calm && smoke.length < 90 && rnd() < a * 38 * dt) {
+      const [x, y] = burnPoint(h);
+      smoke.push({ x, y, vx: (rnd() - .5) * 50, vy: -(220 + rnd() * 240), r: h.size * (.05 + rnd() * .05), life: 1, fade: .7 + rnd() * .5 });
+    }
+    for (let i = smoke.length - 1; i >= 0; i--) {
+      const m = smoke[i];
+      m.life -= dt * m.fade;
+      if (m.life <= 0) { smoke.splice(i, 1); continue; }
+      m.x += m.vx * dt; m.y += m.vy * dt; m.r += h.size * .2 * dt;
+      g.globalAlpha = .6 * m.life * (1 - ramp(p, .76, .82));
+      g.drawImage(Art.smoke, m.x - m.r, m.y - m.r, m.r * 2, m.r * 2);
+    }
+    g.globalAlpha = 1;
+  }
+
+  // chispas, por delante
+  function drawEmbers(h, dt) {
+    const a = window_(p, .46, .6, .765, .81);
+    let born = calm ? 0 : a * 150 * dt;
+    while (embers.length < 260 && born > rnd()) {
+      born--;
+      const [x, y] = burnPoint(h);
+      embers.push({ x, y, vx: (rnd() - .5) * 190, vy: -(160 + rnd() * 460), life: 1, fade: .7 + rnd(), w: .8 + rnd() * 2.2, ph: rnd() * 7 });
+    }
+    if (!embers.length) return;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.lineCap = 'round';
+    for (let i = embers.length - 1; i >= 0; i--) {
+      const e = embers[i];
+      e.life -= dt * e.fade;
+      if (e.life <= 0 || p > .82) { embers.splice(i, 1); continue; }
+      e.vx += Math.sin(time * 5 + e.ph) * 260 * dt;
+      e.x += e.vx * dt; e.y += e.vy * dt;
+      g.strokeStyle = `rgba(255,${90 + e.life * 140 | 0},${20 + e.life * 70 | 0},${e.life})`;
+      g.lineWidth = e.w;
+      g.beginPath(); g.moveTo(e.x, e.y); g.lineTo(e.x - e.vx * .028, e.y - e.vy * .028); g.stroke();
+    }
+    g.restore();
   }
 
   // líneas de vértigo que convergen hacia la figura
@@ -310,16 +370,8 @@
   }
 
   function drawSea(h, dt) {
-    if (p < .73) { wasUnder = false; return; }
+    if (p < .73) return;
     const top = surface();
-    const under = h.y > top;
-    if (under && !wasUnder) {
-      for (let i = 0; i < (calm ? 20 : 130); i++) {
-        spray.push({ x: h.x + (rnd() - .5) * 150, y: top, vx: (rnd() - .5) * 420, vy: -rnd() * 620, r: 1 + rnd() * 4 });
-      }
-    }
-    wasUnder = under;
-
     g.beginPath(); g.moveTo(0, H);
     for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, waveY(x, top, 0));
     g.lineTo(W, H); g.closePath();
@@ -358,20 +410,12 @@
         g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 50, 0); g.lineTo(x - 60, H * .8); g.lineTo(x - 180, H * .8); g.fill();
       }
       g.restore();
-      g.strokeStyle = `rgba(205,232,236,${.55 * deep})`; g.lineWidth = 1;
+      g.strokeStyle = `rgba(205,232,236,${.55 * deep * (1 - .8 * ramp(p, .935, .98))})`; g.lineWidth = 1;
       for (const m of motes) {
         m.y -= dt * m.v * .09;
         if (m.y < 0) { m.y = 1; m.x = rnd(); }
         g.beginPath(); g.arc(m.x * W + Math.sin(time * 2 + m.v * 9) * 7, m.y * H, m.r * 1.4, 0, 7); g.stroke();
       }
-    }
-
-    g.fillStyle = '#eef3f1';
-    for (let i = spray.length - 1; i >= 0; i--) {
-      const s = spray[i];
-      s.vy += 900 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
-      if (s.vy > 0 && s.y > top) { spray.splice(i, 1); continue; }
-      g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill();
     }
 
     // lo único que queda: una pluma
@@ -382,6 +426,111 @@
       Art.drawFeather(g, Art.feathers.white, W / 2 - len / 2 + Math.sin(time * .5) * 24, H * .66 + Math.sin(time * .8) * 12, Math.sin(time * .6) * .3, len);
       g.globalAlpha = 1;
     }
+  }
+
+  // La entrada al agua: sobre la superficie se ve nítido; debajo, ondula, se tiñe
+  // del color de la profundidad y se pierde en lo oscuro.
+  function drawSinking(h, dt) {
+    const k = cv.width / W;
+    if (layer.width !== cv.width || layer.height !== cv.height) { layer.width = cv.width; layer.height = cv.height; }
+    lg.setTransform(1, 0, 0, 1, 0, 0);
+    lg.clearRect(0, 0, layer.width, layer.height);
+    lg.setTransform(k, 0, 0, k, 0, 0);
+    drawHero(lg, h);
+
+    const top = surface();
+    const wave = (from) => {
+      g.beginPath(); g.moveTo(0, from);
+      for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, waveY(x, top, 0));
+      g.lineTo(W, from); g.closePath();
+    };
+    g.save(); wave(-H); g.clip(); g.drawImage(layer, 0, 0, W, H); g.restore();
+
+    drawSea(h, dt);
+
+    const depth = ramp(p, .83, .975);
+    lg.setTransform(1, 0, 0, 1, 0, 0);
+    lg.globalCompositeOperation = 'source-atop';
+    lg.fillStyle = `rgba(9,34,48,${.28 + depth * .66})`;
+    lg.fillRect(0, 0, layer.width, layer.height);
+    lg.globalCompositeOperation = 'source-over';
+
+    g.save(); wave(H * 2); g.clip();
+    const step = 5;
+    for (let y = Math.max(0, top - 40); y < H; y += step) {
+      const bend = calm ? 0 : (Math.sin(y * .034 + time * 2.6) + Math.sin(y * .083 - time * 3.7) * .5) * (4 + depth * 9);
+      g.drawImage(layer, 0, y * k, layer.width, step * k, bend, y, W, step + .6);
+    }
+    g.restore();
+  }
+
+  function drawWaterFx(h, dt) {
+    if (p < .74) { impact = -9; spray.length = 0; bubbles.length = 0; return; }
+    const top = surface();
+    const under = h.y + h.size * .25 > top;
+
+    if (under && impact < 0) {
+      impact = time; impactX = h.x;
+      for (let i = 0; i < (calm ? 30 : 320); i++) {
+        const crown = i % 3 === 0;
+        spray.push({
+          x: h.x + (rnd() - .5) * h.size * (crown ? .6 : .22), y: top,
+          vx: (rnd() - .5) * (crown ? 760 : 240), vy: -(crown ? 150 + rnd() * 430 : 260 + rnd() * 760),
+          r: .8 + rnd() * rnd() * 5,
+        });
+      }
+      for (let i = 0; i < (calm ? 20 : 150); i++) {
+        bubbles.push({ x: h.x + (rnd() - .5) * h.size * .5, y: top + rnd() * h.size * .5, r: 1 + rnd() * rnd() * 7, v: 40 + rnd() * 150, ph: rnd() * 7 });
+      }
+    }
+    if (!under) impact = -9;
+
+    // destello blanco y ondas del golpe
+    const age = time - impact;
+    if (impact >= 0 && age < 2.2) {
+      const t = age / 2.2;
+      g.save();
+      g.globalAlpha = Math.max(0, 1 - age * 2.2) * .85;
+      const r = h.size * (.35 + age);
+      g.drawImage(Art.foam, impactX - r, top - r * .55, r * 2, r * 1.1);
+      g.strokeStyle = '#dcebee';
+      for (let i = 0; i < 3; i++) {
+        const grow = Math.max(0, t - i * .12);
+        if (!grow) continue;
+        g.globalAlpha = (1 - t) * .8;
+        g.lineWidth = 2.5 - i * .6;
+        g.beginPath(); g.ellipse(impactX, top, grow * h.size * 1.5, grow * h.size * .22, 0, 0, Math.PI * 2); g.stroke();
+      }
+      g.restore();
+    }
+
+    g.strokeStyle = 'rgba(238,246,244,.9)';
+    g.lineCap = 'round';
+    for (let i = spray.length - 1; i >= 0; i--) {
+      const s = spray[i];
+      s.vy += 1100 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.vy > 0 && s.y > top) { spray.splice(i, 1); continue; }
+      g.lineWidth = s.r;
+      g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x - s.vx * .018, s.y - s.vy * .018); g.stroke();
+    }
+
+    // él sigue soltando aire mientras se hunde
+    if (under && rnd() < (1 - ramp(p, .93, .97)) * 34 * dt) {
+      bubbles.push({ x: h.x + (rnd() - .5) * h.size * .2, y: h.y + rnd() * h.size * .18, r: 1 + rnd() * 4, v: 50 + rnd() * 90, ph: rnd() * 7 });
+    }
+    g.lineWidth = 1;
+    g.globalAlpha = 1 - ramp(p, .935, .975);
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i];
+      b.y -= b.v * dt;
+      if (b.y < Math.max(top, -10)) { bubbles.splice(i, 1); continue; }
+      const x = b.x + Math.sin(time * 3 + b.ph) * 8;
+      g.strokeStyle = 'rgba(200,232,238,.6)';
+      g.beginPath(); g.arc(x, b.y, b.r, 0, 7); g.stroke();
+      g.fillStyle = 'rgba(235,250,252,.7)';
+      g.beginPath(); g.arc(x - b.r * .35, b.y - b.r * .35, b.r * .25, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
   }
 
   function drawFinish() {
@@ -395,8 +544,8 @@
 
   function updateText() {
     // texto claro cuando el fondo se oscurece
-    story.style.color = p > .5 ? '#f4f1ea' : '#14110f';
-    story.style.textShadow = p > .5 ? '0 1px 12px rgba(0,0,0,.8)' : '0 0 14px rgba(246,242,232,.9)';
+    story.style.color = p > .57 ? '#f4f1ea' : '#14110f';
+    story.style.textShadow = p > .57 ? '0 1px 12px rgba(0,0,0,.8)' : '0 0 14px rgba(246,242,232,.9)';
     for (const el of beats) {
       const from = +el.dataset.from, to = +el.dataset.to;
       const a = window_(p, from - .02, from + .012, to - .012, to + .02);
@@ -414,16 +563,18 @@
 
     const [alt] = key(ALT, p);
     const h = hero();
-    drawSky();
+    drawSky(alt);
     drawSun();
-    drawClouds(alt, false);
     drawStorm(dt);
     drawVertigo(h);
-    drawHero(h);
+    drawBlaze(h, dt);
+    const wet = p >= .74;
+    if (!wet) drawHero(g, h);
+    drawEmbers(h, dt);
     shed(h, dt);
-    drawCloudBank(h);
-    drawClouds(alt, true);
-    drawSea(h, dt);
+    drawCloudBank();
+    if (wet) drawSinking(h, dt);
+    drawWaterFx(h, dt);
     drawFinish();
     updateText();
     requestAnimationFrame(frame);

@@ -1,4 +1,4 @@
-/* Arte generado por código: plumas, nubes y grano de papel. */
+/* Arte generado por código: plumas, humo, resplandores y grano de papel. */
 const Art = (() => {
   const INK = '#191512';
   let seed = 7;
@@ -33,50 +33,14 @@ const Art = (() => {
     return c;
   }
 
-  // Nube con sombreado de grabado.
-  function cloud(fill, line) {
-    const [c, g] = canvas(640, 320);
-    const puffs = [];
-    for (let i = 0; i < 16; i++) {
-      const x = 110 + rnd() * 420;
-      const r = 34 + rnd() * 60 * (1 - Math.abs(x - 320) / 360);
-      puffs.push([x, 220 - r * .55 - rnd() * 20, r]);
-    }
-    for (const [x, y, r] of puffs) {
-      g.beginPath(); g.arc(x, y, r, 0, 7);
-      g.fillStyle = fill; g.fill();
-      g.strokeStyle = line; g.lineWidth = 1.2; g.globalAlpha = .55;
-      g.beginPath(); g.arc(x, y, r, Math.PI * 1.05, Math.PI * 1.85); g.stroke();
-      // trazos curvos en la parte baja de cada volumen
-      for (let k = 1; k < 7; k++) {
-        g.globalAlpha = .06 + k * .045;
-        g.beginPath(); g.arc(x, y - r * .5, r * (.7 + k * .13), Math.PI * .3, Math.PI * .7); g.stroke();
-      }
-      g.globalAlpha = 1;
-    }
-    // base que se deshace
-    g.globalCompositeOperation = 'destination-out';
-    const fade = g.createLinearGradient(0, 180, 0, 285);
-    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, '#000');
-    g.fillStyle = fade; g.fillRect(0, 180, 640, 140);
-    return c;
-  }
-
-  // Volumen de nube denso: centro opaco, borde suave y trazos de grabado.
-  function puff() {
-    const [c, g] = canvas(256, 256);
-    const body = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    body.addColorStop(0, '#f3e9d6'); body.addColorStop(.62, '#f3e9d6'); body.addColorStop(1, 'rgba(243,233,214,0)');
-    g.fillStyle = body; g.fillRect(0, 0, 256, 256);
-    g.globalCompositeOperation = 'source-atop';
-    const shade = g.createLinearGradient(0, 60, 0, 240);
-    shade.addColorStop(0, 'rgba(255,253,246,.7)'); shade.addColorStop(.5, 'rgba(255,253,246,0)'); shade.addColorStop(1, 'rgba(150,112,76,.38)');
-    g.fillStyle = shade; g.fillRect(0, 0, 256, 256);
-    g.strokeStyle = '#6a5644'; g.lineWidth = 1;
-    for (let k = 0; k < 7; k++) {
-      g.globalAlpha = .05 + k * .025;
-      g.beginPath(); g.arc(128, 70, 62 + k * 11, Math.PI * .28, Math.PI * .72); g.stroke();
-    }
+  // mancha suave, para humo y resplandores
+  function soft(r, g_, b) {
+    const [c, g] = canvas(128, 128);
+    const fill = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    fill.addColorStop(0, `rgba(${r},${g_},${b},1)`);
+    fill.addColorStop(.45, `rgba(${r},${g_},${b},.45)`);
+    fill.addColorStop(1, `rgba(${r},${g_},${b},0)`);
+    g.fillStyle = fill; g.fillRect(0, 0, 128, 128);
     return c;
   }
 
@@ -97,11 +61,6 @@ const Art = (() => {
     grey: feather('#cbc5ba', '#6c655d'),
     dark: feather('#8b847a', '#35302b'),
   };
-  const clouds = {
-    light: [0, 1, 2].map(() => cloud('#fbf9f4', '#4a423a')),
-    storm: [0, 1, 2].map(() => cloud('#2b2d33', '#a9adb8')),
-  };
-
   function drawFeather(g, sprite, x, y, angle, len, wid = len * .24) {
     g.save();
     g.translate(x, y); g.rotate(angle);
@@ -135,5 +94,5 @@ const Art = (() => {
     return c;
   }
 
-  return { feathers, clouds, grain: grain(), puff: puff(), drawFeather, removeBackground, rnd };
+  return { feathers, smoke: soft(18, 14, 18), fire: soft(255, 128, 36), grain: grain(), foam: soft(235, 246, 248), drawFeather, removeBackground, rnd };
 })();

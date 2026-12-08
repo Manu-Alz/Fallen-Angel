@@ -15,9 +15,9 @@ const Hero = (() => {
       cut: true,                   // los PNG ya vienen sin fondo
       // de atrás hacia delante; las alas giran sobre su pivote (hombro)
       layers: [
-        { src: 'assets/ascenso-baja.png?v=10', pivot: [.506, .597], side: -1 },
-        { src: 'assets/ascenso-alta.png?v=10', pivot: [.613, .494], side: 1 },
-        { src: 'assets/ascenso-cuerpo.png?v=10', bones: 1 },
+        { src: 'assets/ascenso-baja.png?v=14', pivot: [.506, .597], side: -1 },
+        { src: 'assets/ascenso-alta.png?v=14', pivot: [.613, .494], side: 1 },
+        { src: 'assets/ascenso-cuerpo.png?v=14', bones: 1 },
       ],
       bones: [
         NONE,
@@ -95,7 +95,7 @@ const Hero = (() => {
   const FRAG = `
     precision mediump float;
     uniform sampler2D art;
-    uniform float melt;
+    uniform float melt, burnTime;
     varying vec2 vUv;
     varying float vWing;
 
@@ -111,8 +111,13 @@ const Hero = (() => {
       float n = noise(vUv * vec2(26.0, 40.0)) * .7 + noise(vUv * 90.0) * .3;
       float edge = n - (melt * vWing * 1.15 - .08);
       if (edge < 0.0) discard;
-      float glow = (1.0 - smoothstep(0.0, 0.09, edge)) * step(0.01, melt) * step(0.05, vWing);
-      c.rgb = mix(c.rgb, vec3(.98, .66, .16) * c.a, glow);
+      float burning = step(0.01, melt) * smoothstep(0.03, 0.18, melt * vWing);
+      float char_ = (1.0 - smoothstep(0.05, 0.3, edge)) * burning;
+      c.rgb *= mix(vec3(1.0), vec3(.38, .22, .16), char_);
+      float flicker = .72 + .56 * noise(vUv * 55.0 + vec2(burnTime * 1.7, -burnTime * 3.1));
+      float ember = (1.0 - smoothstep(0.0, 0.11, edge)) * burning;
+      vec3 fire = mix(vec3(.93, .26, .02), vec3(1.0, .9, .5), 1.0 - smoothstep(0.0, 0.045, edge));
+      c.rgb = mix(c.rgb, min(fire * flicker, 1.0) * c.a, ember);
       gl_FragColor = c;
     }`;
 
@@ -173,7 +178,7 @@ const Hero = (() => {
     ['pinA', 'pinB', 'pinR'].forEach((n, i) => gl.uniform2fv(u(n), flat2(rig.pins.map(pin => pin[i]))));
     gl.uniform1f(u('aspect'), art.width / art.height);
     rig.uniforms = {};
-    for (const n of ['angle', 'squash', 'time', 'wind', 'melt', 'pivot', 'rigid', 'turn', 'lag', 'fold', 'useBones']) rig.uniforms[n] = u(n);
+    for (const n of ['angle', 'squash', 'time', 'wind', 'melt', 'burnTime', 'pivot', 'rigid', 'turn', 'lag', 'fold', 'useBones']) rig.uniforms[n] = u(n);
     gl.viewport(0, 0, out.width, out.height);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -219,6 +224,7 @@ const Hero = (() => {
     gl.uniform1f(uniforms.time, time);
     gl.uniform1f(uniforms.wind, wind);
     gl.uniform1f(uniforms.melt, melt);
+    gl.uniform1f(uniforms.burnTime, time % 100);
     gl.clear(gl.COLOR_BUFFER_BIT);
     rig.layers.forEach((layer, i) => {
       const side = layer.side || 0;
