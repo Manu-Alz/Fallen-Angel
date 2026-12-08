@@ -1,4 +1,4 @@
-/* Lo que pasa después de la caída: el fondo del mar y el regreso al vuelo.
+/* Lo que pasa después de la caída: el fondo del mar, donde termina.
    Depende de d (0..1), el avance desde que el mar se lo traga, y de k (0..1),
    la pausa en el fondo. */
 const Deep = (() => {
@@ -180,64 +180,13 @@ const Deep = (() => {
     g.restore();
   }
 
-  /* ---------- el final: la misma página en blanco del principio, y él vuelve a subir ---------- */
-  function again(g, W, H, d, time, calm) {
-    const t = calm ? 1 : ramp(d, .32, .8);
-    const sky = Sky.render({
-      width: W, height: H,
-      top: [244, 241, 234], bottom: [244, 241, 234], light: [255, 253, 248], shade: [190, 186, 178],
-      cover: .46, time: calm ? 0 : time, alt: time * .03 + t * 3, roll: 0, flash: [0, 0, 0],
-    });
-    if (sky) g.drawImage(sky, 0, 0, W, H);
-    else { g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, W, H); }
-
-    // un sol de oro lo espera, y un anillo se cierra a su alrededor
-    const cx = W / 2, cy = H * .31, reach = Math.min(H * .34, W * .46);
-    g.save();
-    glow(g, cx, cy, reach * 2.4, '236,188,92', .42 * t);
-    glow(g, cx, cy, reach * .8, '255,250,232', .95 * t);
-    g.translate(cx, cy);
-    g.rotate(calm ? 0 : time * .03);
-    for (let i = 0; i < 48; i++) {
-      g.rotate(Math.PI / 24);
-      g.fillStyle = `rgba(190,140,48,${(i % 2 ? .08 : .14) * t})`;
-      g.beginPath(); g.moveTo(reach * 1.08, -1); g.lineTo(reach * (i % 2 ? 1.5 : 2.1), 0); g.lineTo(reach * 1.08, 1); g.fill();
-    }
-    g.restore();
-    g.strokeStyle = 'rgba(184,134,43,.8)'; g.lineWidth = 1.4;
-    for (const [r, from] of [[1, .4], [1.08, .52]]) {
-      g.beginPath(); g.arc(cx, cy, reach * r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ramp(d, from, from + .4)); g.stroke();
-    }
-
-    const beat = calm ? 0 : Math.sin(time * 1.9);
-    const art = Hero.frame('ascenso', {
-      time, angle: [0, 0, calm ? 0 : Math.sin(time * 1.2) * .04], squash: [0, 0, 0],
-      turn: beat * .17, lag: calm ? 0 : Math.sin(time * 1.9 - 1.2) * .08,
-      fold: calm ? 0 : .045 * (1 + Math.sin(time * 1.9 + 1.4)), wind: 0, melt: 0,
-    });
-    const size = Math.min(H * .56, W * 1.1);
-    if (art) put(g, art[0], art, W / 2, lerp(H * 1.3, H * .34, t) - beat * 8, size, Math.sin(time * .7) * .03);
-
-    // las plumas que perdió vuelven a pasar a su lado
-    if (!calm) {
-      for (let i = 0; i < 14; i++) {
-        const m = motes[i], y = (m.y + time * .05 * m.v) % 1;
-        Art.drawFeather(g, Art.feathers[i % 3 ? 'white' : 'grey'], m.x * W + Math.sin(time + m.ph) * 24, y * H * 1.2 - H * .1, m.ph + time * (m.v - .7), 20 + m.r * 24);
-      }
-    }
-  }
-
   /* ---------- montaje ---------- */
   function draw(g, { width: W, height: H, d, k, time, calm }) {
     if (d <= 0) return;
     g.save();
-    if (d < .3005) {
-      // el hundimiento entero: su tramo del relato más la pausa
-      g.globalAlpha = ramp(d, 0, .08);
-      abyss(g, W, H, clamp(d + k * .7), time, calm);
-    } else {
-      again(g, W, H, d, time, calm);
-    }
+    // el hundimiento: su tramo del relato más la pausa; nunca queda a oscuras del todo
+    g.globalAlpha = ramp(d, 0, .08);
+    abyss(g, W, H, clamp(d + k * .45), time, calm);
     g.restore();
   }
 

@@ -75,11 +75,11 @@
   /* u es el avance del scroll. El relato (w) se detiene en cada pausa para mostrar
      un plano; p es la "película" de la caída, que además se detiene durante el
      rescate (r), y en el fondo del mar cede el paso a los actos d. */
-  const HOLD = .69, HOLD_LEN = .16, DEEP = 1.09, LAST = 1.49;
+  const HOLD = .69, HOLD_LEN = .16, DEEP = 1.09, LAST = 1.205;
   //             nombre   punto del relato, cuánto scroll dura (en orden)
   const PAUSES = [
     ['hands', .773, .14], ['laugh', .862, .17],
-    ['abyss', 1.2, .32], ['rider', 1.21, .2],
+    ['abyss', 1.2, .32],
   ];
   const END = PAUSES.reduce((sum, [, , len]) => sum + len, LAST);
   const k = {};                       // avance de cada pausa, 0..1
@@ -98,7 +98,7 @@
     }
     return w === null ? u - past : w;
   }
-  let u = 0, p = 0, r = 0, d = 0, s = 0;
+  let u = 0, p = 0, r = 0, d = 0;
   let last = performance.now(), time = 0, clock = 0, bolt = null;
   const target = () => clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)) * END;
 
@@ -700,8 +700,7 @@
 
   function drawFinish() {
     const vig = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75);
-    vig.addColorStop(0, 'rgba(0,0,0,0)'); // el borde oscuro se retira cuando la página vuelve a ser blanca
-    vig.addColorStop(1, `rgba(0,0,0,${(.14 + ramp(p, .5, .7) * .4) * (1 - ramp(d, .3, .31) * .75)})`);
+    vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, `rgba(0,0,0,${(.14 + ramp(p, .5, .7) * .4)})`);
     g.fillStyle = vig; g.fillRect(0, 0, W, H);
     const ox = calm ? 0 : (time * 530) % 256 | 0, oy = calm ? 0 : (time * 370) % 256 | 0;
     g.fillStyle = g.createPattern(Art.grain, 'repeat');
@@ -747,8 +746,7 @@
     p = w < HOLD ? w : w < HOLD + HOLD_LEN ? HOLD : Math.min(.93, w - HOLD_LEN);
     r = clamp((w - HOLD) / HOLD_LEN);
     d = clamp((w - DEEP) / .4);
-    s = k.rider;
-
+    
     const [alt] = key(ALT, p);
     const h = hero();
     // la cámara se acerca a las manos
@@ -777,7 +775,6 @@
     Moments.drawHands(g, { width: W, height: H, k: k.hands, time: clock, calm });
     if (k.hands > 0 && k.hands < 1) drawBars();
     Moments.drawLaugh(g, { width: W, height: H, k: k.laugh, time: clock, calm });
-    Acts.draw(g, { width: W, height: H, s, time: clock, calm });
     drawFinish();
     updateText();
     requestAnimationFrame(frame);

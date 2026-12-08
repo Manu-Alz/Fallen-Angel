@@ -8,7 +8,7 @@ body {
 }
 
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; }
-#track { height: 2350vh; }
+#track { height: 1860vh; }
 
 #story { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 
@@ -64,10 +64,6 @@ body {
 .laugh p { font-family: "Cinzel", serif; text-transform: uppercase; letter-spacing: .12em; font-size: clamp(1.05rem, 2.4vw, 2.1rem); line-height: 1.55; }
 
 .word { display: inline-block; }
-/* el final: de vuelta a la página en blanco */
-.beat.end { top: auto; bottom: 5vh; color: #14110f; text-shadow: 0 0 14px rgba(246, 242, 232, .95), 0 0 6px #f4f1ea; }
-#again:hover, #again:focus-visible { background: #14110f; color: #f4f1ea; }
-
 /* ---------- los capítulos ---------- */
 .beat { --a: 0; }
 .beat.chapter { max-width: min(30rem, 86vw); isolation: isolate; }
@@ -89,14 +85,7 @@ body {
 /* ---------- portada ---------- */
 .overline { display: block; margin-bottom: .9rem; font-family: "Cinzel", serif; font-size: .8rem; letter-spacing: .45em; text-transform: uppercase; color: #a87718; }
 
-/* ---------- final ---------- */
-.beat.end { isolation: isolate; bottom: 4vh; }
-.beat.end::before { inset: -3rem -6rem; }
-.beat.end .quote { font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 600; text-transform: none; letter-spacing: .01em; font-size: clamp(1.7rem, 3.8vw, 3.1rem) !important; line-height: 1.18; }
-.end .rule, .end .rule::before { margin-left: auto; margin-right: auto; }
-.end .rule { margin-top: .9rem; margin-bottom: .7rem; background: linear-gradient(90deg, rgba(200, 149, 47, 0), #c8952f, rgba(200, 149, 47, 0)); }
-.end .rule::before { left: calc(50% - 3.5px); }
-.beat.end .coda { font-family: "Cinzel", serif; font-size: clamp(.72rem, 1.1vw, .92rem); letter-spacing: .3em; text-transform: uppercase; color: #8a6414; }
-.end #again { margin-top: 1.1rem; font-size: .9rem; letter-spacing: .32em; border-color: #b8862b; transition: background .25s, color .25s; }
 .overline { color: #8a6414; font-weight: 600; }
 @media (max-width: 700px) { .beat.chapter p { font-size: 1.12rem; } .chapter h2 { font-size: 2.4rem; } .overline { font-size: .68rem; letter-spacing: .3em; } }
+.chapter #again { margin-top: 1.4rem; font-size: .85rem; letter-spacing: .32em; border-color: #c8952f; }
+#again:hover, #again:focus-visible { background: #f4f1ea; color: #14110f; }
