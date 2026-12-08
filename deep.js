@@ -136,6 +136,9 @@ const Deep = (() => {
 
   const motes = Array.from({ length: 110 }, () => ({ x: rnd(), y: rnd(), r: .5 + rnd() * 1.8, v: .2 + rnd() }));
   const spurts = Array.from({ length: 260 }, () => ({ t: rnd(), a: rnd(), j: rnd() }));
+  const choir = new Image();   // grabado sobre blanco: al multiplicar queda solo la tinta
+  choir.onload = () => { choir.ready = true; };
+  choir.src = 'assets/angeles.png';
   let figure = null;   // lienzo para teñir a Ícaro
 
   // Ícaro (pose dada) teñido de un color, en el contexto indicado
@@ -204,6 +207,15 @@ const Deep = (() => {
     g.fillStyle = glow; g.fillRect(0, 0, W, H);
 
     const pan = ramp(d, .35, .85);
+    if (choir.ready) {
+      const cw = Math.min(W * .34, H * .62), ch = cw * choir.height / choir.width;
+      const cx = lerp(W * 1.02, W * (W > H ? .66 : .45), ramp(d, .4, .9));
+      g.save();
+      g.globalCompositeOperation = 'multiply';
+      g.globalAlpha = .85;
+      g.drawImage(choir, cx, H * (W > H ? .08 : .27) + Math.sin(time * .8) * 9, cw, ch);
+      g.restore();
+    }
     rome.forEach(({ img, z }) => g.drawImage(img, 0, (1 - pan) * H * .16 * z, W, H));
 
     fountain(g, d, time, (1 - pan) * H * .16);

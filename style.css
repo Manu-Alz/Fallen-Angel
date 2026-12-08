@@ -8,7 +8,7 @@ body {
 }
 
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; }
-#track { height: 1600vh; }
+#track { height: 2030vh; }
 
 #story { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 
@@ -63,3 +63,13 @@ body {
 .end.dawn { top: 6vh; }
 .beat.dawn { color: #231512; text-shadow: 0 0 16px rgba(255, 232, 200, .95); }
 .dawn #again:hover, .dawn #again:focus-visible { background: #231512; color: #f4f1ea; }
+
+/* el oráculo: la frase que se talla palabra por palabra */
+.beat.oracle { left: 6vw; top: 50%; translate: 0 -50%; max-width: min(30rem, 40vw); color: #f4efe4; }
+.oracle p { font-family: "Cinzel", serif; text-transform: uppercase; letter-spacing: .14em; font-size: clamp(1.1rem, 2.1vw, 1.9rem); line-height: 1.6; }
+.oracle h2 { font-size: clamp(3rem, 7vw, 6.5rem); line-height: 1; color: #d9a84a; margin-top: 1rem; }
+.word { display: inline-block; }
+@media (max-width: 700px), (orientation: portrait) {
+  .beat.oracle { left: 6vw; right: 6vw; top: 5vh; translate: none; max-width: none; text-align: center; }
+}
+.beat.left.dawn { color: #f4efe4; text-shadow: 0 1px 14px rgba(0, 0, 0, .9); }

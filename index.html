@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
   <canvas id="scene" role="img" aria-label="Ícaro asciende hacia el sol, cae al mar, y renace en Roma"></canvas>
@@ -47,11 +47,19 @@
       <span class="num">VII</span><h2>El reflejo</h2>
       <p>En el fondo del abismo hay otro cielo.</p>
     </section>
-    <section class="beat left dawn" data-from="1.31" data-to="1.39">
-      <span class="num">VIII</span><h2>Roma</h2>
+    <section class="beat oracle" data-from="1.262" data-to="1.40" lang="en">
+      <p><span class="word">And</span> <span class="word">after</span> <span class="word">many</span> <span class="word">gods</span> <span class="word">had</span> <span class="word">fallen</span> <span class="word">to</span> <span class="word">earth,</span></p>
+      <h2><span class="word">Rome</span> <span class="word">rose.</span></h2>
+    </section>
+    <section class="beat left" data-from="1.46" data-to="1.565">
+      <span class="num">VIII</span><h2>La nueva Roma</h2>
+      <p>Donde cayeron los dioses, los hombres levantan los suyos: de piedra, a caballo, con la espada en alto.</p>
+    </section>
+    <section class="beat left dawn" data-from="1.71" data-to="1.79">
+      <span class="num">IX</span><h2>La fuente</h2>
       <p>Siglos después, una fuente. Todos admiran al muchacho de mármol.</p>
     </section>
-    <section class="beat end dawn" data-from="1.435" data-to="3">
+    <section class="beat end dawn" data-from="1.835" data-to="3">
       <p class="quote"><em>Lo que te hace caer<br>puede hacerte eterno.</em></p>
       <button type="button" id="again">Volver a volar</button>
     </section>
@@ -60,10 +68,11 @@
   <div id="progress" aria-hidden="true"><i></i></div>
   <div id="track" aria-hidden="true"></div>
 
-  <script src="art.js?v=20"></script>
-  <script src="hero.js?v=20"></script>
-  <script src="sky.js?v=20"></script>
-  <script src="deep.js?v=20"></script>
-  <script src="main.js?v=20"></script>
+  <script src="art.js?v=21"></script>
+  <script src="hero.js?v=21"></script>
+  <script src="sky.js?v=21"></script>
+  <script src="deep.js?v=21"></script>
+  <script src="acts.js?v=21"></script>
+  <script src="main.js?v=21"></script>
 </body>
 </html>

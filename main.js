@@ -74,8 +74,8 @@
 
   /* u es el avance total del scroll. p es la "película" de la caída, que se detiene
      mientras ocurre el rescate (r) y en el fondo del mar cede el paso a los actos d. */
-  const END = 1.49, HOLD = .69, HOLD_LEN = .16, DEEP = 1.09;
-  let u = 0, p = 0, r = 0, d = 0;
+  const END = 1.89, HOLD = .69, HOLD_LEN = .16, DEEP = 1.09, CUT = 1.21, CUT_LEN = .4;
+  let u = 0, p = 0, r = 0, d = 0, s = 0;
   let last = performance.now(), time = 0, bolt = null;
   const target = () => clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)) * END;
 
@@ -372,7 +372,7 @@
     for (let i = 0; i < 5; i++) {
       const wide = Math.min(W, H) * (.05 + i * .055);
       const beam = g.createLinearGradient(0, top, 0, hy + H * .15);
-      beam.addColorStop(0, `rgba(255,214,150,${.15 * a})`); beam.addColorStop(1, 'rgba(255,170,90,0)');
+      beam.addColorStop(0, `rgba(240,236,228,${.13 * a})`); beam.addColorStop(1, 'rgba(230,214,190,0)');
       g.fillStyle = beam;
       const sway = Math.sin(time * .9 + i) * 12;
       g.beginPath();
@@ -404,7 +404,7 @@
 
     // color de la escena: sombra de tormenta arriba, fuego desde abajo
     const lit = grade('angel', raw, [
-      [0, 'rgb(150,126,150)'], [.45, 'rgb(214,182,164)'], [.75, 'rgb(255,196,140)'], [1, 'rgb(255,160,92)'],
+      [0, 'rgb(222,223,228)'], [.6, 'rgb(250,250,250)'], [1, 'rgb(255,248,240)'],
     ], 'multiply');
     const img = grade('angelCut', raw, [[0, '#000'], [1, '#000']], 'copy');
     const ic = img.getContext('2d');
@@ -413,14 +413,14 @@
 
     g.save();
     g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = alpha * .3;
-    g.drawImage(Art.fire, x - size * .75, y - size * .75, size * 1.5, size * 1.5);
+    g.globalAlpha = alpha * .16;
+    g.drawImage(Art.foam, x - size * .75, y - size * .75, size * 1.5, size * 1.5);
     g.restore();
 
     g.save();
     g.translate(x, y); g.rotate(turn);
     g.globalAlpha = alpha;
-    g.shadowColor = 'rgba(255,190,110,.85)'; g.shadowBlur = 26;
+    g.shadowColor = 'rgba(255,244,228,.6)'; g.shadowBlur = 20;
     g.drawImage(img, -rw * size * k / 2, -rh * size * k / 2, rw * size * k, rh * size * k);
     g.restore();
 
@@ -694,6 +694,14 @@
       el.style.opacity = a;
       el.style.visibility = a > .01 ? 'visible' : 'hidden';
       el.style.transform = `translateY(${(1 - a) * (u < from + .02 ? 30 : -30)}px)`;
+      // las palabras del oráculo aparecen una a una, al ritmo del scroll
+      const words = el.querySelectorAll('.word');
+      words.forEach((word, i) => {
+        const t = calm ? 1 : ramp(u, from + i * .007, from + i * .007 + .022);
+        word.style.opacity = t;
+        word.style.filter = t < 1 ? `blur(${(1 - t) * 9}px)` : 'none';
+        word.style.transform = `translateY(${(1 - t) * 18}px)`;
+      });
     }
     bar.style.transform = `scaleY(${u / END})`;
   }
@@ -706,7 +714,10 @@
     u += (target() - u) * (1 - Math.exp(-real * 5));
     p = u < HOLD ? u : u < HOLD + HOLD_LEN ? HOLD : Math.min(.93, u - HOLD_LEN);
     r = clamp((u - HOLD) / HOLD_LEN);
-    d = clamp((u - DEEP) / (END - DEEP));
+    // el interludio (s) detiene el viaje en pleno estallido de luz
+    const v = u < CUT ? u : u < CUT + CUT_LEN ? CUT : u - CUT_LEN;
+    d = clamp((v - DEEP) / .4);
+    s = clamp((u - CUT) / CUT_LEN);
 
     const [alt] = key(ALT, p);
     const h = hero();
@@ -733,6 +744,7 @@
     if (wet) drawSinking(h, dt);
     drawWaterFx(h, dt);
     Deep.draw(g, { width: W, height: H, d, time, calm });
+    Acts.draw(g, { width: W, height: H, s, time, calm });
     drawFinish();
     updateText();
     requestAnimationFrame(frame);
