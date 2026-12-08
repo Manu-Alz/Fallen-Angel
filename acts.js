@@ -1,5 +1,5 @@
-/* El interludio entre el abismo y la nueva Roma: el dios caído y el jinete.
-   Todo depende de s (0..1). Entra y sale envuelto en la misma luz dorada. */
+/* El interludio antes del monumento: el jinete de la nueva Roma.
+   Depende de s (0..1). */
 const Acts = (() => {
   const clamp = v => Math.min(1, Math.max(0, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -8,18 +8,9 @@ const Acts = (() => {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
   const load = src => { const img = new Image(); img.onload = () => { img.ready = true; }; img.src = src; return img; };
-  const bust = load('assets/busto.webp?v=21');
   const rider = load('assets/alejandro.webp');
 
   const dust = Array.from({ length: 130 }, () => ({ x: rnd(), y: rnd(), r: .5 + rnd() * 1.8, v: .2 + rnd(), ph: rnd() * 7 }));
-  const falls = Array.from({ length: 16 }, () => ({ x: rnd(), t: rnd(), v: .12 + rnd() * .2, l: .05 + rnd() * .12 }));
-  const shards = Array.from({ length: 46 }, () => ({
-    // nacen en la grieta del rostro (coordenadas de la imagen, 0..1)
-    x: .08 + rnd() * .55, y: .12 + rnd() * .3, r: .006 + rnd() * rnd() * .035,
-    vx: -.05 - rnd() * .22, vy: -.04 - rnd() * .2, spin: (rnd() - .5) * 5, t: rnd() * .5,
-    pts: Array.from({ length: 5 }, (_, i) => [i * 1.256 + rnd() * .6, .5 + rnd() * .7]),
-  }));
-
   function motes(g, W, H, time, color, up, alpha) {
     g.save();
     g.globalCompositeOperation = 'lighter';
@@ -36,74 +27,6 @@ const Acts = (() => {
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
     grad.addColorStop(0, `rgba(${rgb},${a})`); grad.addColorStop(1, `rgba(${rgb},0)`);
     g.fillStyle = grad; g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-
-  /* ---------- el dios de mármol que guarda un templo en la cabeza ---------- */
-  function god(g, W, H, k, time, calm) {
-    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    if (!bust.ready) return;
-    const wide = W > H;
-    const push = calm ? 1 : lerp(1, 1.14, k);
-    const ih = (wide ? H * 1.04 : Math.min(H * .86, W * 1.4)) * push;
-    const iw = ih * bust.width / bust.height;
-    const x = (wide ? W * .66 : W * .5) - iw / 2;
-    const y = (wide ? H * .52 : H * .56) - ih / 2 - (calm ? 0 : (k - .5) * H * .03);
-
-    // dioses que caen, muy al fondo
-    g.save();
-    g.lineCap = 'round';
-    for (const f of falls) {
-      const t = (f.t + time * f.v) % 1, fx = f.x * W, fy = t * H * 1.3 - H * .15;
-      const trail = g.createLinearGradient(0, fy - f.l * H, 0, fy);
-      trail.addColorStop(0, 'rgba(255,170,90,0)'); trail.addColorStop(1, `rgba(255,214,160,${.5 * ramp(k, 0, .3)})`);
-      g.strokeStyle = trail; g.lineWidth = 1.4;
-      g.beginPath(); g.moveTo(fx - f.l * H * .1, fy - f.l * H); g.lineTo(fx, fy); g.stroke();
-    }
-    g.restore();
-
-    g.save();
-    g.globalCompositeOperation = 'lighter';   // el negro de la foto deja ver lo de atrás
-    g.drawImage(bust, x, y, iw, ih);
-    // las antorchas del templo respiran
-    const flick = calm ? 1 : .8 + Math.sin(time * 7) * .12 + Math.sin(time * 17) * .08;
-    glow(g, x + iw * .3, y + ih * .62, ih * .24, '255,150,60', .22 * flick * ramp(k, .15, .5));
-    glow(g, x + iw * .74, y + ih * .36, ih * .4, '90,130,255', .1);
-    g.restore();
-    // se funden los bordes de la foto con la noche
-    for (const [from, to] of [[x, x + iw * .2], [x + iw, x + iw * .9]]) {
-      const fade = g.createLinearGradient(from, 0, to, 0);
-      fade.addColorStop(0, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = fade; g.fillRect(Math.min(from, to) - 1, 0, Math.abs(to - from) + 1, H);
-    }
-
-    // trozos del rostro que se desprenden y flotan
-    if (!calm) {
-      for (const s of shards) {
-        const age = clamp((k - s.t * .8) / .55);
-        if (!age) continue;
-        const sx = bust.width * s.x, sy = bust.height * s.y, sr = bust.width * s.r;
-        g.save();
-        g.translate(x + iw * (s.x + s.vx * age) + Math.sin(time + s.spin) * 5, y + ih * (s.y + s.vy * age) + Math.cos(time * .8 + s.spin) * 5);
-        g.rotate(s.spin * age + time * s.spin * .05);
-        const d = iw * s.r;
-        g.beginPath();
-        s.pts.forEach(([a, m], i) => g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d * m, Math.sin(a) * d * m));
-        g.closePath(); g.clip();
-        g.globalAlpha = 1 - ramp(age, .65, 1);
-        g.drawImage(bust, sx - sr * 1.4, sy - sr * 1.4, sr * 2.8, sr * 2.8, -d * 1.4, -d * 1.4, d * 2.8, d * 2.8);
-        g.restore();
-      }
-    }
-
-    // la luz lo descubre de derecha a izquierda
-    const open = ramp(k, 0, .42);
-    if (open < 1) {
-      const edge = lerp(x + iw * 1.05, x - iw * .5, open);
-      const dark = g.createLinearGradient(edge, 0, edge + iw * .45, 0);
-      dark.addColorStop(0, 'rgba(0,0,0,.97)'); dark.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = dark; g.fillRect(0, 0, Math.max(0, edge + iw * .45), H);
-    }
-    motes(g, W, H, time, '#ffd9a0', .018, .5);
   }
 
   /* ---------- el jinete: la pintura cobra vida en un shader ---------- */
@@ -239,17 +162,9 @@ const Acts = (() => {
   function draw(g, { width: W, height: H, s, time, calm }) {
     if (s <= 0 || s >= 1) return;
     g.save();
-    g.globalAlpha = ramp(s, 0, .07) * (1 - ramp(s, .93, 1));
-    const cross = ramp(s, .46, .56);
-    if (cross < 1) god(g, W, H, clamp(s / .52), time, calm);
-    if (cross > 0) {
-      g.globalAlpha *= cross;
-      emperor(g, W, H, clamp((s - .48) / .48), time, calm);
-    }
+    g.globalAlpha = ramp(s, 0, .12) * (1 - ramp(s, .9, 1));
+    emperor(g, W, H, clamp(s / .9), time, calm);
     g.restore();
-    // el paso de uno a otro es un fogonazo
-    const flash = ramp(s, .45, .51) * (1 - ramp(s, .51, .6));
-    if (flash) { g.save(); g.globalCompositeOperation = 'lighter'; glow(g, W * .6, H * .5, Math.hypot(W, H) * .7, '255,170,100', .8 * flash); g.restore(); }
   }
 
   return { draw };

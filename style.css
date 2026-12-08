@@ -8,7 +8,7 @@ body {
 }
 
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; }
-#track { height: 2750vh; }
+#track { height: 2400vh; }
 
 #story { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 
@@ -59,24 +59,12 @@ body {
   .beat.title p { letter-spacing: .18em; }
 }
 
-/* el oráculo: la frase que se talla palabra por palabra */
-.beat.oracle { left: 6vw; top: 50%; translate: 0 -50%; max-width: min(30rem, 40vw); color: #f4efe4; }
-.oracle p { font-family: "Cinzel", serif; text-transform: uppercase; letter-spacing: .14em; font-size: clamp(1.1rem, 2.1vw, 1.9rem); line-height: 1.6; }
-.oracle h2 { font-size: clamp(3rem, 7vw, 6.5rem); line-height: 1; color: #d9a84a; margin-top: 1rem; }
-.word { display: inline-block; }
-@media (max-width: 700px), (orientation: portrait) {
-  .beat.oracle { left: 6vw; right: 6vw; top: 5vh; translate: none; max-width: none; text-align: center; }
-}
-
 /* la risa al caer */
 .beat.laugh { left: 0; right: 0; bottom: 7vh; margin: 0 auto; max-width: 92vw; text-align: center; color: #f7e7c4; }
 .laugh p { font-family: "Cinzel", serif; text-transform: uppercase; letter-spacing: .12em; font-size: clamp(1.05rem, 2.4vw, 2.1rem); line-height: 1.55; }
-
-/* los destellos: una palabra latina por golpe */
-.beat.latin { left: 0; right: 0; bottom: 8vh; margin: 0 auto; max-width: 96vw; text-align: center; color: #f7efe0; text-shadow: 0 2px 24px rgba(0, 0, 0, .95), 0 0 6px rgba(0, 0, 0, .9); }
-.latin p { font-family: "Cinzel", serif; font-weight: 700; text-transform: uppercase; letter-spacing: .3em; font-size: clamp(2.2rem, 8vw, 6.5rem); }
 
 /* el final: la frase abajo, y él arriba despegando */
 .beat.end { top: auto; bottom: 6vh; color: #f7ead0; }
 .beat.left.high { top: 9vh; bottom: auto; }
 @media (max-width: 700px) { .beat.left.high { top: 4vh; } }
+.word { display: inline-block; }
