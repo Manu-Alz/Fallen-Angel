@@ -46,14 +46,6 @@
   addEventListener('resize', resize);
   resize();
 
-  // Imágenes propias opcionales
-  const poses = {};
-  for (const name of ['ascenso', 'sol', 'caida', 'mar']) {
-    const img = new Image();
-    img.onload = () => { poses[name] = Art.removeBackground(img); };
-    img.src = `assets/icaro-${name}.png`;
-  }
-
   const many = (n, make) => Array.from({ length: n }, make);
   const clouds = many(26, (_, i) => ({ x: rnd(), y: rnd(), z: .15 + (i / 26) * 1.15, v: i % 3 }));
   const streaks = many(110, () => ({ x: rnd(), y: rnd(), l: .05 + rnd() * .2, v: .6 + rnd() }));
@@ -156,54 +148,74 @@
     g.restore();
   }
 
-  // Posición y escala de la figura según el acto
+  // Posición, giro y tamaño según el acto. Giro 0 = el dibujo original (en picada);
+  // giro ~PI lo pone cabeza arriba, con el brazo estirado hacia el sol.
   function hero() {
     const [x, y, rot, scale] = key([
-      [0.00, .50, .66,  .00, 0.80],
-      [0.20, .50, .54, -.12, 0.95],
-      [0.40, .50, .50,  .06, 1.05],
-      [0.52, .50, .50,  .55, 1.05],
-      [0.64, .52, .50, 2.35, 1.15],
-      [0.76, .48, .48, 3.45, 0.95],
-      [0.85, .50, .52, 3.10, 0.85],
-      [0.94, .50, .78, 2.70, 0.45],
-      [1.00, .50, 1.15, 2.60, 0.30],
+      [0.00, .50, .67, 3.14, 0.70],
+      [0.20, .50, .54, 2.95, 0.86],
+      [0.40, .50, .52, 3.25, 0.98],
+      [0.50, .50, .50, 2.75, 1.00],
+      [0.57, .50, .47, 1.30, 1.22],
+      [0.63, .51, .50, -.10, 1.18],
+      [0.76, .48, .50,  .16, 1.02],
+      [0.85, .50, .54, -.08, 0.85],
+      [0.94, .50, .80,  .45, 0.50],
+      [1.00, .50, 1.15, .60, 0.35],
     ], p);
-    const shake = calm ? 0 : window_(p, .55, .64, .76, .82) * 6;
+    const shake = calm ? 0 : window_(p, .55, .64, .76, .82) * 7;
     return {
       x: x * W + Math.sin(time * .9) * 10 * S + Math.sin(time * 31) * shake,
       y: y * H + Math.sin(time * 1.4) * 9 * S + Math.cos(time * 27) * shake,
       rot: rot + Math.sin(time * .7) * .05,
       s: scale * S,
+      size: scale * Math.min(H * .82, W * 1.3),   // alto de la figura en píxeles
     };
   }
 
   function drawHero(h) {
-    const fall = ramp(p, .46, .62), loss = ramp(p, .43, .76);
-    g.save();
-    g.translate(h.x, h.y); g.rotate(h.rot); g.scale(h.s, h.s);
-    g.globalAlpha = 1 - ramp(p, .9, .98);
+    const fall = window_(p, .52, .63, .79, .86);
+    const art = Hero.frame({
+      time,
+      flap: calm ? 0 : Math.sin(time * lerp(1.7, 4.2, fall)) * lerp(.075, .045, fall),
+      wind: calm ? 0 : fall,
+      melt: ramp(p, .41, .78) * .8,
+    });
+    if (!art) return;
+    const [img, rw, rh] = art;
+    const w = rw * h.size, ht = rh * h.size;
+    const alpha = 1 - ramp(p, .9, .98);
 
-    const weights = {
-      ascenso: 1 - ramp(p, .26, .32),
-      sol: window_(p, .26, .32, .48, .55),
-      caida: window_(p, .48, .55, .81, .86),
-      mar: ramp(p, .81, .86),
-    };
-    const own = Object.keys(weights).filter(n => weights[n] > 0 && poses[n]);
-    if (own.length) {
-      const fade = g.globalAlpha;
-      for (const n of own) {
-        const img = poses[n], k = 520 / Math.max(img.width, img.height);
-        // las imágenes ya traen su pose: se compensa parte del giro
-        g.save(); g.rotate(-h.rot * .85); g.globalAlpha = fade * (own.length > 1 ? weights[n] : 1);
-        g.drawImage(img, -img.width * k / 2, -img.height * k / 2, img.width * k, img.height * k);
-        g.restore();
-      }
-    } else {
-      Art.icarus(g, time, fall, loss);
+    // estela: copias que quedan arriba mientras él se desploma
+    for (let i = calm ? 0 : 3; i >= 0; i--) {
+      if (i && !fall) continue;
+      g.save();
+      g.translate(h.x + i * 7 * fall, h.y - i * h.size * .085 * fall);
+      g.rotate(h.rot);
+      const k = 1 - i * .025;
+      g.globalAlpha = alpha * (i ? fall * (.2 - i * .045) : 1);
+      g.drawImage(img, -w * k / 2, -ht * k / 2, w * k, ht * k);
+      g.restore();
     }
-    g.restore();
+  }
+
+  // líneas de vértigo que convergen hacia la figura
+  function drawVertigo(h) {
+    const a = window_(p, .54, .62, .76, .81);
+    if (!a) return;
+    const far = Math.hypot(W, H);
+    const tick = calm ? 0 : Math.floor(time * 14);
+    g.strokeStyle = `rgba(244,241,234,${.22 * a})`;
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let i = 0; i < 90; i++) {
+      const n = Math.abs(Math.sin(i * 91.7 + tick * 12.9)) ;
+      const ang = (i / 90) * Math.PI * 2;
+      const from = h.size * (.62 + n * .45);
+      g.moveTo(h.x + Math.cos(ang) * from, h.y + Math.sin(ang) * from);
+      g.lineTo(h.x + Math.cos(ang) * far, h.y + Math.sin(ang) * far);
+    }
+    g.stroke();
   }
 
   function shed(h, dt) {
@@ -357,6 +369,7 @@
     drawSun();
     drawClouds(alt, false);
     drawStorm(dt);
+    drawVertigo(h);
     drawHero(h);
     shed(h, dt);
     drawClouds(alt, true);

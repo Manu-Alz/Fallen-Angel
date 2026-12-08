@@ -1,5 +1,4 @@
-/* Arte generado por código: plumas, nubes, grano de papel y la figura provisional de Ícaro.
-   Si existen imágenes en assets/, reemplazan a la figura provisional (ver PROMPTS.md). */
+/* Arte generado por código: plumas, nubes y grano de papel. */
 const Art = (() => {
   const INK = '#191512';
   let seed = 7;
@@ -92,110 +91,6 @@ const Art = (() => {
     g.restore();
   }
 
-  /* Un ala. loss (0..1) arranca plumas, las primarias primero. */
-  function wing(g, side, flap, loss) {
-    g.save();
-    g.translate(side * 18, -62);
-    g.scale(side, 1);
-    g.rotate(flap);
-    const elbow = [80, -55], wrist = [150, -125];
-    let n = 0;
-    const keep = () => { n = (n + 37) % 101; return n / 101 >= loss; };
-    const along = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-
-    for (let i = 0; i < 12; i++) {            // primarias
-      const t = i / 11, [x, y] = along(wrist, [172, -150], 1 - t);
-      if (keep() || (loss < .97 && i % 5 === 0)) drawFeather(g, feathers.grey, x, y, -1.35 + t * 1.55, 190 - t * 35, 34);
-    }
-    for (let i = 0; i < 18; i++) {            // secundarias
-      const t = i / 17, [x, y] = t < .5 ? along(wrist, elbow, t * 2) : along(elbow, [0, 0], t * 2 - 1);
-      if (keep()) drawFeather(g, i % 3 ? feathers.grey : feathers.dark, x, y, .3 + t * 1.25, 165 - t * 55, 34);
-    }
-    for (const [row, len, sprite] of [[0, 92, feathers.white], [1, 54, feathers.white]]) {
-      for (let i = 0; i < 22; i++) {          // coberteras
-        const t = i / 21, [x, y] = t < .5 ? along(wrist, elbow, t * 2) : along(elbow, [0, 0], t * 2 - 1);
-        if (loss < .75 || keep()) drawFeather(g, sprite, x, y - row * 4, .15 + t * 1.2 - row * .15, len - t * 22, 24 - row * 4);
-      }
-    }
-    g.strokeStyle = INK; g.lineCap = 'round'; g.lineJoin = 'round';
-    g.lineWidth = 15; g.beginPath(); g.moveTo(0, 0); g.lineTo(...elbow); g.lineTo(...wrist); g.lineTo(172, -150); g.stroke();
-    g.strokeStyle = '#d8d2c6'; g.lineWidth = 11; g.stroke();
-    g.restore();
-  }
-
-  // Segmento de miembro: forma afinada con volumen y trazos.
-  function limb(g, x1, y1, x2, y2, w1, w2) {
-    const a = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1);
-    g.save(); g.translate(x1, y1); g.rotate(a);
-    const p = new Path2D();
-    p.moveTo(0, -w1 / 2);
-    p.bezierCurveTo(len * .35, -w1 * .72, len * .75, -w2 * .45, len, -w2 / 2);
-    p.arc(len, 0, w2 / 2, -Math.PI / 2, Math.PI / 2);
-    p.bezierCurveTo(len * .7, w2 * .6, len * .3, w1 * .7, 0, w1 / 2);
-    p.arc(0, 0, w1 / 2, Math.PI / 2, -Math.PI / 2);
-    const fill = g.createLinearGradient(0, -w1 / 2, 0, w1 / 2);
-    fill.addColorStop(0, '#f0ebe1'); fill.addColorStop(.55, '#cfc8bb'); fill.addColorStop(1, '#6f675e');
-    g.fillStyle = fill; g.fill(p);
-    g.strokeStyle = INK; g.lineWidth = 1.8; g.stroke(p);
-    g.clip(p); g.lineWidth = .7; g.globalAlpha = .45;
-    for (let x = 0; x < len; x += 4.5) {
-      g.beginPath(); g.moveTo(x, w1 * .7); g.quadraticCurveTo(x + 7, w1 * .25, x + 3, w1 * .05); g.stroke();
-    }
-    g.restore();
-  }
-
-  // Cadena de dos segmentos con ángulos absolutos (radianes).
-  function chain(g, x, y, a1, l1, a2, l2, w) {
-    const mx = x + Math.cos(a1) * l1, my = y + Math.sin(a1) * l1;
-    const ex = mx + Math.cos(a2) * l2, ey = my + Math.sin(a2) * l2;
-    limb(g, x, y, mx, my, w, w * .65);
-    limb(g, mx, my, ex, ey, w * .7, w * .36);
-    limb(g, ex, ey, ex + Math.cos(a2) * 17, ey + Math.sin(a2) * 17, w * .42, w * .2);
-  }
-
-  /* Figura provisional. fall: 0 = ascendiendo, 1 = cayendo. */
-  function icarus(g, time, fall, loss) {
-    const mix = (a, b) => a + (b - a) * fall;
-    const sway = Math.sin(time * 2.2) * (.04 + fall * .14);
-    const flap = Math.sin(time * 1.8) * (.17 - fall * .07) - fall * .22;
-
-    wing(g, -1, flap + fall * .35, loss);
-    wing(g, 1, flap - fall * .12, Math.min(1, loss * 1.08));
-
-    chain(g, -17, 42, mix(1.68, 2.35) + sway, 82, mix(1.62, 1.35) - sway, 80, 36);
-    chain(g, 17, 42, mix(1.38, .55) - sway, 82, mix(1.75, 1.5) + sway, 80, 36);
-
-    limb(g, 0, -46, 0, 36, 72, 48);           // torso
-    g.strokeStyle = INK; g.lineWidth = 1.1; g.globalAlpha = .6;
-    g.beginPath();
-    g.moveTo(-27, -42); g.quadraticCurveTo(-12, -24, -1, -39); g.quadraticCurveTo(12, -24, 27, -42);
-    g.moveTo(0, -36); g.lineTo(0, 26);
-    for (const y of [-12, 3, 18]) { g.moveTo(-14, y); g.quadraticCurveTo(0, y + 5, 14, y); }
-    g.stroke(); g.globalAlpha = 1;
-
-    chain(g, -29, -50, mix(-1.9, -2.55) - sway, 62, mix(-1.72, -2.1) + sway, 60, 27);
-    chain(g, 29, -50, mix(.9, -.45) + sway, 62, mix(1.15, -1.15) - sway, 60, 27);
-
-    // paño
-    g.fillStyle = '#ece7dc'; g.strokeStyle = INK; g.lineWidth = 1.6;
-    g.beginPath(); g.moveTo(-29, 27); g.quadraticCurveTo(0, 42, 29, 27);
-    g.quadraticCurveTo(27, 50, 8, 66);
-    g.quadraticCurveTo(mix(14, 55), mix(92, 30) + Math.sin(time * 5) * 8, mix(0, 72), mix(104, 10));
-    g.quadraticCurveTo(-8, 62, -29, 27);
-    g.fill(); g.stroke();
-
-    // cabeza y rizos
-    limb(g, 0, -62, 3, -86, 26, 34);
-    g.fillStyle = INK;
-    for (let i = 0; i < 24; i++) {
-      const a = Math.PI * .85 + (i / 23) * Math.PI * 1.35, r = 17 + (i % 3) * 3;
-      const x = 3 + Math.cos(a) * r, y = -90 + Math.sin(a) * r + Math.sin(time * 6 + i) * fall * 2.5;
-      g.beginPath(); g.arc(x, y, 7.5, 0, 7); g.fill();
-      g.strokeStyle = '#8d857a'; g.lineWidth = .9;
-      g.beginPath(); g.arc(x, y, 4, i, i + 3.6); g.stroke();
-    }
-  }
-
   /* Quita el fondo blanco conectado a los bordes, sin tocar los blancos interiores. */
   function removeBackground(img) {
     const k = Math.min(1, 1600 / Math.max(img.width, img.height));
@@ -222,5 +117,5 @@ const Art = (() => {
     return c;
   }
 
-  return { feathers, clouds, grain: grain(), drawFeather, icarus, removeBackground, rnd };
+  return { feathers, clouds, grain: grain(), drawFeather, removeBackground, rnd };
 })();

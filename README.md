@@ -1,6 +1,6 @@
 # Fallen Angel
 
-Una película corta controlada por el scroll: la caída de Ícaro en cinco actos. HTML, CSS y Canvas 2D, sin dependencias ni build.
+Una película corta controlada por el scroll: la caída de Ícaro en cinco actos. HTML, CSS, Canvas 2D y WebGL, sin dependencias ni build.
 
 ## Verlo en local
 
@@ -8,7 +8,9 @@ Una película corta controlada por el scroll: la caída de Ícaro en cinco actos
 node serve.mjs
 ```
 
-Abrí http://localhost:5173. El arte propio se agrega como explica [PROMPTS.md](PROMPTS.md).
+Abrí http://localhost:5173.
+
+La figura es `assets/icaro.webp`; `hero.js` le quita el fondo blanco y anima las alas. Si cambiás el dibujo, ajustá allí el recorte (`CROP`) y los puntos de las alas.
 
 ## Publicar
 
